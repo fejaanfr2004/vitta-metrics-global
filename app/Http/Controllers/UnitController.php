@@ -121,34 +121,52 @@ class UnitController extends Controller
             ->with('success', 'Clinic updated successfully.');
     }
     // Display the authenticated user's clinic dashboard.
-public function dashboard(Request $request)
-{
-    // Get the clinic established by SetActiveTenant.
-    $unit = $request->attributes->get('activeUnit');
+    public function dashboard(Request $request)
+    {
+        $unit = $request->attributes->get('activeUnit');
 
-    abort_unless($unit, 404, 'Active clinic context not found.');
+        abort_unless($unit, 404, 'Active clinic context not found.');
 
-    // Check clinic-specific permission.
-    abort_unless(
-        $request->user()->can('dashboard.view'),
-        403,
-        'You do not have permission to access this dashboard.'
-    );
+        abort_unless(
+            $request->user()->can('dashboard.view'),
+            403,
+            'You do not have permission to access this dashboard.'
+        );
 
-    return Inertia::render('Clinic/Dashboard', [
-        'unit' => $unit->only([
-            'id',
-            'name',
-            'slug',
-            'status',
-            'network_id',
-        ]),
+        $canViewPatients = $request->user()->can('patients.view');
 
-        'network' => $unit->network?->only([
-            'id',
-            'name',
-            'status',
-        ]),
-    ]);
-}
+        $patientStats = [
+            'active' => 0,
+            'new_this_month' => 0,
+        ];
+
+        if ($canViewPatients) {
+            $activePatients = $unit->patients()
+                ->wherePivot('status', 'active');
+
+            $patientStats['active'] = (clone $activePatients)->count();
+
+            $patientStats['new_this_month'] = (clone $activePatients)
+                ->wherePivot('created_at', '>=', now()->startOfMonth())
+                ->wherePivot('created_at', '<=', now()->endOfMonth())
+                ->count();
+        }
+
+        return Inertia::render('Clinic/Dashboard', [
+            'unit' => $unit->only([
+                'id',
+                'name',
+                'slug',
+                'status',
+                'network_id',
+            ]),
+            'network' => $unit->network?->only([
+                'id',
+                'name',
+                'status',
+            ]),
+            'canViewPatients' => $canViewPatients,
+            'patientStats' => $patientStats,
+        ]);
+    }
 }
