@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+
+class Patient extends Model
+{
+    protected $fillable = [
+        'first_name',
+        'last_name',
+        'date_of_birth',
+        'sex',
+        'email',
+        'phone',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'date_of_birth' => 'date',
+        ];
+    }
+
+    public function network(): BelongsTo
+    {
+        return $this->belongsTo(Network::class);
+    }
+
+    public function ownerUnit(): BelongsTo
+    {
+        return $this->belongsTo(Unit::class, 'owner_unit_id');
+    }
+
+    public function units(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            Unit::class,
+            'unit_patient',
+            'patient_id',
+            'unit_id'
+        )->withPivot(['status'])->withTimestamps();
+    }
+}

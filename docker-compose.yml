@@ -1,0 +1,127 @@
+services:
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vitta_app
+    restart: unless-stopped
+    working_dir: /var/www
+    volumes:
+      - ./:/var/www
+    networks:
+      - vitta_network
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: vitta_nginx
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ./:/var/www
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - vitta_network
+    depends_on:
+      - app
+
+  mysql:
+    image: mysql:8.4
+    container_name: vitta_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: vitta_metrics
+      MYSQL_USER: vitta_user
+      MYSQL_PASSWORD: vitta_local_password
+      MYSQL_ROOT_PASSWORD: vitta_root_local_password
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - vitta_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-uroot", "-pvitta_root_local_password"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: vitta_redis
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    networks:
+      - vitta_network
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  queue-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vitta_queue_worker
+    restart: unless-stopped
+    working_dir: /var/www
+    command: php artisan queue:work --sleep=3 --tries=3 --timeout=90
+    volumes:
+      - ./:/var/www
+    networks:
+      - vitta_network
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      app:
+        condition: service_started
+
+  scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vitta_scheduler
+    restart: unless-stopped
+    working_dir: /var/www
+    command: >
+      sh -c "while true; do
+      php artisan schedule:run --verbose --no-interaction;
+      sleep 60;
+      done"
+    volumes:
+      - ./:/var/www
+    networks:
+      - vitta_network
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      app:
+        condition: service_started
+
+  frontend:
+    image: node:22-alpine
+    container_name: vitta_frontend
+    working_dir: /var/www
+    volumes:
+      - ./:/var/www
+    command: sh -c "while true; do sleep 3600; done"
+    networks:
+      - vitta_network
+
+networks:
+  vitta_network:
+    driver: bridge
+
+volumes:
+  mysql_data:
+  redis_data:
