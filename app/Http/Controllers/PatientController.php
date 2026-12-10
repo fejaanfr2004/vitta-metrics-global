@@ -1,0 +1,238 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Models\Patient;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
+
+class PatientController extends Controller
+{
+    // Get the clinic established by SetActiveTenant.
+    private function activeUnit(Request $request)
+    {
+        $unit = $request->attributes->get('activeUnit');
+
+        abort_unless($unit, 404, 'Active clinic not found.');
+
+        return $unit;
+    }
+
+    // Display patients belonging to the active clinic.
+    public function index(Request $request)
+    {
+        $unit = $this->activeUnit($request);
+
+        abort_unless(
+            $request->user()->can('patients.view'),
+            403,
+            'You cannot view patients.'
+        );
+
+        $search = $request->query('search');
+
+        $query = $unit->patients()
+            ->wherePivot('status', 'active')
+            ->orderBy('patients.first_name');
+
+        if ($search) {
+            $query->where(function ($builder) use ($search) {
+                $builder->where('patients.first_name', 'like', "%{$search}%")
+                    ->orWhere('patients.last_name', 'like', "%{$search}%")
+                    ->orWhere('patients.email', 'like', "%{$search}%")
+                    ->orWhere('patients.phone', 'like', "%{$search}%");
+            });
+        }
+
+        $patients = $query->paginate(10)->withQueryString();
+
+        $patients->getCollection()->transform(function ($patient) {
+            return [
+                'id' => $patient->id,
+                'first_name' => $patient->first_name,
+                'last_name' => $patient->last_name,
+                'date_of_birth' => $patient->date_of_birth?->format('Y-m-d'),
+                'sex' => $patient->sex,
+                'email' => $patient->email,
+                'phone' => $patient->phone,
+            ];
+        });
+
+       return Inertia::render('Clinic/Patients/Index', [
+    'unit' => $unit->only(['id', 'name']),
+    'patients' => $patients,
+    'filters' => [
+        'search' => $search,
+    ],
+    'canCreate' => $request->user()->can('patients.create'),
+]);    }
+
+    // Display the patient registration form.
+    public function create(Request $request)
+    {
+        $unit = $this->activeUnit($request);
+
+        abort_unless(
+            $request->user()->can('patients.create'),
+            403,
+            'You cannot register patients.'
+        );
+
+        return Inertia::render('Clinic/Patients/Create', [
+            'unit' => $unit->only(['id', 'name']),
+        ]);
+    }
+
+    // Register a new patient for the active clinic.
+    public function store(Request $request)
+    {
+        $unit = $this->activeUnit($request);
+
+        abort_unless(
+            $request->user()->can('patients.create'),
+            403,
+            'You cannot register patients.'
+        );
+
+        $validated = $request->validate([
+            'first_name' => ['required', 'string', 'max:100'],
+            'last_name' => ['nullable', 'string', 'max:100'],
+            'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
+            'sex' => [
+                'nullable',
+                'in:male,female,other,prefer_not_to_say',
+            ],
+            'email' => ['nullable', 'email', 'max:190'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'address' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        DB::transaction(function () use ($unit, $validated) {
+
+            $patient = new Patient($validated);
+
+            // Set tenant ownership through trusted backend code.
+            $patient->network_id = $unit->network_id;
+
+            $patient->owner_unit_id = $unit->network_id
+                ? null
+                : $unit->id;
+
+            $patient->status = 'active';
+
+            $patient->save();
+
+            // Associate the patient with this clinic only.
+            $unit->patients()->attach($patient->id, [
+                'status' => 'active',
+            ]);
+        });
+
+        return redirect()
+            ->route('clinic.patients.index', $unit->id)
+            ->with('success', 'Patient registered successfully.');
+    }
+
+    // Display a patient's profile.
+    public function show(Request $request, int $patient)
+    {
+        $unit = $this->activeUnit($request);
+
+        abort_unless(
+            $request->user()->can('patients.view'),
+            403,
+            'You cannot view patients.'
+        );
+
+        $patientRecord = $unit->patients()
+            ->wherePivot('status', 'active')
+            ->where('patients.id', $patient)
+            ->firstOrFail();
+
+      return Inertia::render('Clinic/Patients/Show', [
+    'unit' => $unit->only(['id', 'name']),
+    'patient' => [
+        'id' => $patientRecord->id,
+        'first_name' => $patientRecord->first_name,
+        'last_name' => $patientRecord->last_name,
+        'date_of_birth' => $patientRecord->date_of_birth?->format('Y-m-d'),
+        'sex' => $patientRecord->sex,
+        'email' => $patientRecord->email,
+        'phone' => $patientRecord->phone,
+        'address' => $patientRecord->address,
+    ],
+    'canUpdate' => $request->user()->can('patients.update'),
+]);    }
+
+    // Display the patient editing form.
+    public function edit(Request $request, int $patient)
+    {
+        $unit = $this->activeUnit($request);
+
+        abort_unless(
+            $request->user()->can('patients.update'),
+            403,
+            'You cannot edit patients.'
+        );
+
+        $patientRecord = $unit->patients()
+            ->wherePivot('status', 'active')
+            ->where('patients.id', $patient)
+            ->firstOrFail();
+
+        return Inertia::render('Clinic/Patients/Edit', [
+            'unit' => $unit->only(['id', 'name']),
+            'patient' => [
+                'id' => $patientRecord->id,
+                'first_name' => $patientRecord->first_name,
+                'last_name' => $patientRecord->last_name,
+                'date_of_birth' => $patientRecord->date_of_birth?->format('Y-m-d'),
+                'sex' => $patientRecord->sex,
+                'email' => $patientRecord->email,
+                'phone' => $patientRecord->phone,
+                'address' => $patientRecord->address,
+            ],
+        ]);
+    }
+
+    // Update an existing patient.
+    public function update(Request $request, int $patient)
+    {
+        $unit = $this->activeUnit($request);
+
+        abort_unless(
+            $request->user()->can('patients.update'),
+            403,
+            'You cannot edit patients.'
+        );
+
+        $patientRecord = $unit->patients()
+            ->wherePivot('status', 'active')
+            ->where('patients.id', $patient)
+            ->firstOrFail();
+
+        $validated = $request->validate([
+            'first_name' => ['required', 'string', 'max:100'],
+            'last_name' => ['nullable', 'string', 'max:100'],
+            'date_of_birth' => ['nullable', 'date', 'before_or_equal:today'],
+            'sex' => [
+                'nullable',
+                'in:male,female,other,prefer_not_to_say',
+            ],
+            'email' => ['nullable', 'email', 'max:190'],
+            'phone' => ['nullable', 'string', 'max:30'],
+            'address' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $patientRecord->update($validated);
+
+        return redirect()
+            ->route('clinic.patients.show', [
+                'unit' => $unit->id,
+                'patient' => $patientRecord->id,
+            ])
+            ->with('success', 'Patient updated successfully.');
+    }
+}
+

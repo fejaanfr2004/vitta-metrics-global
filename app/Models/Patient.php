@@ -15,6 +15,7 @@ class Patient extends Model
         'sex',
         'email',
         'phone',
+        'address',
     ];
 
     protected function casts(): array

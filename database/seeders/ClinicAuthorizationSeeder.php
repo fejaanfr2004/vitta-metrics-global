@@ -58,6 +58,8 @@ class ClinicAuthorizationSeeder extends Seeder
                 'Clinic Administrator' => [
                     'dashboard.view',
                     'patients.view',
+                    'patients.create',
+                    'patients.update',
                     'appointments.view',
                     'appointments.manage',
                     'billing.view',
