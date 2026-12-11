@@ -193,6 +193,9 @@ class AppointmentController extends Controller
                 Rule::in([
                     'scheduled',
                     'confirmed',
+                    'checked_in',
+                    'waiting',
+                    'in_consultation',
                     'completed',
                     'cancelled',
                     'no_show',
@@ -302,10 +305,54 @@ class AppointmentController extends Controller
             }
         )->values();
 
+        // Build today's operational queue using the clinic's local timezone.
+        $operationalStart = Carbon::now($timezone)->startOfDay()->utc();
+        $operationalEnd = Carbon::now($timezone)->addDay()->startOfDay()->utc();
+
+        $operationalQuery = $unit->appointments()
+            ->with([
+                'patient:id,first_name,last_name',
+                'doctor:id,name',
+            ])
+            ->where('starts_at', '>=', $operationalStart)
+            ->where('starts_at', '<', $operationalEnd)
+            ->orderBy('starts_at');
+
+        // Doctors can see only their own appointments in the operational queue.
+        if (! $request->user()->can('appointments.manage')) {
+            $operationalQuery->where('doctor_id', $request->user()->id);
+        }
+
+        // Return only operational information. Do not expose clinical reasons or private notes.
+        $operationalAppointments = $operationalQuery->get()->map(
+            function (Appointment $appointment) use ($timezone) {
+                return [
+                    'id' => $appointment->id,
+                    'patient_name' => trim(
+                        ($appointment->patient?->first_name ?? '')
+                        . ' '
+                        . ($appointment->patient?->last_name ?? '')
+                    ),
+                    'doctor_name' => $appointment->doctor?->name,
+                    'starts_at' => $appointment->starts_at
+                        ->copy()
+                        ->timezone($timezone)
+                        ->format('Y-m-d\\TH:i'),
+                    'ends_at' => $appointment->ends_at
+                        ->copy()
+                        ->timezone($timezone)
+                        ->format('Y-m-d\\TH:i'),
+                    'status' => $appointment->status,
+                    'appointment_type' => $appointment->appointment_type,
+                ];
+            }
+        )->values();
+
         return Inertia::render('Clinic/Appointments/Index', [
             'unit' => $unit->only(['id', 'name', 'timezone']),
             'appointments' => $appointments,
             'calendarAppointments' => $calendarAppointments,
+            'operationalAppointments' => $operationalAppointments,
             'calendarMonth' => $month,
             'filters' => [
                 'search' => $search,
@@ -393,7 +440,7 @@ class AppointmentController extends Controller
                 $endsAt
             );
 
-            $unit->appointments()->create([
+            $appointment = $unit->appointments()->create([
                 'patient_id' => $patient->id,
                 'doctor_id' => $doctor->id,
                 'created_by' => $request->user()->id,
@@ -404,11 +451,96 @@ class AppointmentController extends Controller
                 'reason' => $validated['reason'] ?? null,
                 'notes' => $validated['notes'] ?? null,
             ]);
+
+            // Record the initial appointment status in its audit history.
+            $appointment->statusHistories()->create([
+                'unit_id' => $unit->id,
+                'from_status' => null,
+                'to_status' => 'scheduled',
+                'changed_by' => $request->user()->id,
+            ]);
         });
 
         return redirect()
             ->route('clinic.appointments.index', ['unit' => $unit->id])
             ->with('success', 'Appointment scheduled successfully.');
+    }
+
+    // Validate the appointment lifecycle before changing its status.
+    private function assertStatusTransition(string $from, string $to): void
+    {
+        $allowedTransitions = [
+            'scheduled' => ['confirmed', 'cancelled', 'no_show'],
+            'confirmed' => ['checked_in', 'cancelled', 'no_show'],
+            'checked_in' => ['waiting', 'cancelled'],
+            'waiting' => ['in_consultation', 'cancelled'],
+            'in_consultation' => ['completed'],
+            'completed' => [],
+            'cancelled' => [],
+            'no_show' => [],
+        ];
+
+        if ($from === $to) {
+            return;
+        }
+
+        if (! in_array($to, $allowedTransitions[$from] ?? [], true)) {
+            throw ValidationException::withMessages([
+                'status' => "The appointment cannot move from {$from} to {$to}.",
+            ]);
+        }
+    }
+
+    // Change appointment status and record the change in its audit history.
+    public function updateStatus(Request $request)
+    {
+        $unit = $this->activeUnit($request);
+        $this->authorizeManager($request);
+
+        $validated = $request->validate([
+            'status' => [
+                'required',
+                Rule::in([
+                    'scheduled',
+                    'confirmed',
+                    'checked_in',
+                    'waiting',
+                    'in_consultation',
+                    'completed',
+                    'cancelled',
+                    'no_show',
+                ]),
+            ],
+        ]);
+
+        DB::transaction(function () use ($unit, $request, $validated) {
+            $appointment = $unit->appointments()
+                ->whereKey((int) $request->route('appointment'))
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $oldStatus = $appointment->status;
+            $newStatus = $validated['status'];
+
+            $this->assertStatusTransition($oldStatus, $newStatus);
+
+            if ($oldStatus === $newStatus) {
+                return;
+            }
+
+            $appointment->update([
+                'status' => $newStatus,
+            ]);
+
+            $appointment->statusHistories()->create([
+                'unit_id' => $unit->id,
+                'from_status' => $oldStatus,
+                'to_status' => $newStatus,
+                'changed_by' => $request->user()->id,
+            ]);
+        });
+
+        return back()->with('success', 'Appointment status updated successfully.');
     }
 
     // Display appointment details.
@@ -489,6 +621,9 @@ class AppointmentController extends Controller
                 Rule::in([
                     'scheduled',
                     'confirmed',
+                    'checked_in',
+                    'waiting',
+                    'in_consultation',
                     'completed',
                     'cancelled',
                     'no_show',
@@ -538,6 +673,10 @@ class AppointmentController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            // Validate the requested status against the current lifecycle state.
+            $previousStatus = $lockedAppointment->status;
+            $this->assertStatusTransition($previousStatus, $status);
+
             if (! in_array($status, ['cancelled', 'no_show'], true)) {
                 $this->ensureDoctorIsAvailable(
                     $unit,
@@ -558,6 +697,16 @@ class AppointmentController extends Controller
                 'reason' => $validated['reason'] ?? null,
                 'notes' => $validated['notes'] ?? null,
             ]);
+
+            // Record status changes in the same transaction.
+            if ($previousStatus !== $status) {
+                $lockedAppointment->statusHistories()->create([
+                    'unit_id' => $unit->id,
+                    'from_status' => $previousStatus,
+                    'to_status' => $status,
+                    'changed_by' => $request->user()->id,
+                ]);
+            }
         });
 
         return redirect()

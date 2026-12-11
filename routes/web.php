@@ -110,6 +110,10 @@ Route::middleware([
     Route::post('/{unit}/appointments', [AppointmentController::class, 'store'])
         ->name('appointments.store');
 
+    Route::patch('/{unit}/appointments/{appointment}/status',
+        [AppointmentController::class, 'updateStatus']
+    )->name('appointments.status');
+
     Route::get('/{unit}/appointments/{appointment}/edit', [AppointmentController::class, 'edit'])
         ->name('appointments.edit');
 

@@ -1,6 +1,6 @@
 <script setup>
 import { Head, Link, router } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import AuthenticatedLayout from '../../../layouts/AuthenticatedLayout.vue';
 
 defineOptions({
@@ -11,6 +11,10 @@ const props = defineProps({
     unit: Object,
     appointments: Object,
     calendarAppointments: {
+        type: Array,
+        default: () => [],
+    },
+    operationalAppointments: {
         type: Array,
         default: () => [],
     },
@@ -175,6 +179,9 @@ function statusClass(status) {
     const classes = {
         scheduled: 'bg-blue-900/40 text-blue-400',
         confirmed: 'bg-teal-900/40 text-teal-400',
+        checked_in: 'bg-cyan-900/40 text-cyan-400',
+        waiting: 'bg-amber-900/40 text-amber-400',
+        in_consultation: 'bg-sky-900/40 text-sky-400',
         completed: 'bg-green-900/40 text-green-400',
         cancelled: 'bg-red-900/40 text-red-400',
         no_show: 'bg-orange-900/40 text-orange-400',
@@ -184,8 +191,96 @@ function statusClass(status) {
 }
 
 function statusLabel(status) {
-    return (status ?? '').replace('_', ' ');
+    return (status ?? '').replaceAll('_', ' ');
 }
+
+const processingAppointmentIds = ref([]);
+
+function nextStatusActions(status) {
+    const actions = {
+        scheduled: [
+            { status: 'confirmed', label: 'Confirm' },
+            { status: 'cancelled', label: 'Cancel' },
+            { status: 'no_show', label: 'Mark no-show' },
+        ],
+        confirmed: [
+            { status: 'checked_in', label: 'Check in' },
+            { status: 'cancelled', label: 'Cancel' },
+            { status: 'no_show', label: 'Mark no-show' },
+        ],
+        checked_in: [
+            { status: 'waiting', label: 'Move to waiting' },
+            { status: 'cancelled', label: 'Cancel' },
+        ],
+        waiting: [
+            { status: 'in_consultation', label: 'Start consultation' },
+            { status: 'cancelled', label: 'Cancel' },
+        ],
+        in_consultation: [
+            { status: 'completed', label: 'Complete consultation' },
+        ],
+    };
+
+    return actions[status] ?? [];
+}
+
+function updateAppointmentStatus(appointment, nextStatus) {
+    if (processingAppointmentIds.value.includes(appointment.id)) {
+        return;
+    }
+
+    processingAppointmentIds.value = [
+        ...processingAppointmentIds.value,
+        appointment.id,
+    ];
+
+    router.patch(
+        `/clinic/${props.unit.id}/appointments/${appointment.id}/status`,
+        { status: nextStatus },
+        {
+            preserveScroll: true,
+            onFinish: () => {
+                processingAppointmentIds.value =
+                    processingAppointmentIds.value.filter(
+                        (id) => id !== appointment.id
+                    );
+            },
+        }
+    );
+}
+
+const operationalSummary = computed(() => {
+    const items = props.operationalAppointments;
+
+    return {
+        total: items.length,
+        waiting: items.filter((item) => item.status === 'waiting').length,
+        inConsultation: items.filter(
+            (item) => item.status === 'in_consultation'
+        ).length,
+        completed: items.filter((item) => item.status === 'completed').length,
+    };
+});
+
+let operationalRefreshTimer = null;
+
+onMounted(() => {
+    operationalRefreshTimer = setInterval(() => {
+        if (viewMode.value === 'operational') {
+            router.reload({
+                only: ['operationalAppointments'],
+                preserveScroll: true,
+                preserveState: true,
+            });
+        }
+    }, 15000);
+});
+
+onUnmounted(() => {
+    if (operationalRefreshTimer) {
+        clearInterval(operationalRefreshTimer);
+    }
+});
 </script>
 
 <template>
@@ -297,6 +392,17 @@ function statusLabel(status) {
                             : 'border border-[#444] text-gray-300 hover:border-teal-500'"
                     >
                         List View
+                    </button>
+
+                    <button
+                        type="button"
+                        @click="viewMode = 'operational'"
+                        class="rounded-lg px-4 py-2 text-sm font-semibold transition"
+                        :class="viewMode === 'operational'
+                            ? 'bg-teal-500 text-slate-950'
+                            : 'border border-[#444] text-gray-300 hover:border-teal-500'"
+                    >
+                        Operational View
                     </button>
 
                     <button
@@ -424,7 +530,7 @@ function statusLabel(status) {
             </div>
 
             <!-- CALENDAR VIEW -->
-            <div v-else class="p-4 sm:p-5">
+            <div v-else-if="viewMode === 'calendar'" class="p-4 sm:p-5">
                 <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
                     <div class="flex items-center gap-2">
                         <button
@@ -521,6 +627,125 @@ function statusLabel(status) {
                 >
                     No appointments scheduled in this month.
                 </div>
+            </div>
+
+            <!-- OPERATIONAL VIEW -->
+            <div v-else class="p-5">
+                <div class="mb-5 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                    <div>
+                        <h3 class="text-xl font-bold">Today's Clinic Workflow</h3>
+                        <p class="mt-1 text-sm text-gray-400">
+                            Operational queue for {{ unit.timezone || 'UTC' }}.
+                        </p>
+                    </div>
+
+                    <span class="rounded-full border border-teal-500/30 bg-teal-500/10 px-3 py-2 text-xs font-semibold text-teal-300">
+                        Refreshes every 15 seconds
+                    </span>
+                </div>
+
+                <div class="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div class="rounded-xl border border-[#333] bg-[#202020] p-4">
+                        <p class="text-sm text-gray-400">Today's Appointments</p>
+                        <p class="mt-2 text-2xl font-bold text-white">{{ operationalSummary.total }}</p>
+                    </div>
+                    <div class="rounded-xl border border-[#333] bg-[#202020] p-4">
+                        <p class="text-sm text-gray-400">Waiting</p>
+                        <p class="mt-2 text-2xl font-bold text-amber-400">{{ operationalSummary.waiting }}</p>
+                    </div>
+                    <div class="rounded-xl border border-[#333] bg-[#202020] p-4">
+                        <p class="text-sm text-gray-400">In Consultation</p>
+                        <p class="mt-2 text-2xl font-bold text-sky-400">{{ operationalSummary.inConsultation }}</p>
+                    </div>
+                    <div class="rounded-xl border border-[#333] bg-[#202020] p-4">
+                        <p class="text-sm text-gray-400">Completed</p>
+                        <p class="mt-2 text-2xl font-bold text-green-400">{{ operationalSummary.completed }}</p>
+                    </div>
+                </div>
+
+                <div
+                    v-if="operationalAppointments.length === 0"
+                    class="rounded-xl border border-dashed border-[#444] p-10 text-center"
+                >
+                    <p class="font-semibold text-gray-300">No appointments scheduled for today.</p>
+                    <p class="mt-2 text-sm text-gray-500">Today's appointments will appear here.</p>
+                </div>
+
+                <div v-else class="space-y-3">
+                    <article
+                        v-for="appointment in operationalAppointments"
+                        :key="appointment.id"
+                        class="rounded-xl border border-[#333] bg-[#202020] p-4"
+                    >
+                        <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-3">
+                                    <h4 class="font-semibold text-white">
+                                        {{ appointment.patient_name || 'Unknown Patient' }}
+                                    </h4>
+                                    <span
+                                        class="rounded-full px-3 py-1 text-xs font-semibold capitalize"
+                                        :class="statusClass(appointment.status)"
+                                    >
+                                        {{ statusLabel(appointment.status) }}
+                                    </span>
+                                </div>
+
+                                <div class="mt-3 grid gap-2 text-sm text-gray-400 sm:grid-cols-3">
+                                    <p>
+                                        <span class="text-gray-500">Time:</span>
+                                        {{ formatTime(appointment.starts_at) }} – {{ formatTime(appointment.ends_at) }}
+                                    </p>
+                                    <p>
+                                        <span class="text-gray-500">Doctor:</span>
+                                        {{ appointment.doctor_name || 'Not assigned' }}
+                                    </p>
+                                    <p>
+                                        <span class="text-gray-500">Type:</span>
+                                        {{ appointment.appointment_type || 'General' }}
+                                    </p>
+                                </div>
+
+                                <p class="mt-2 text-xs text-gray-600">
+                                    Appointment #{{ appointment.id }}
+                                </p>
+                            </div>
+
+                            <div class="flex flex-wrap items-center gap-2">
+                                <Link
+                                    :href="`/clinic/${unit.id}/appointments/${appointment.id}`"
+                                    class="rounded-lg border border-[#444] px-3 py-2 text-sm font-semibold text-gray-300 hover:border-teal-500 hover:text-teal-300"
+                                >
+                                    Details
+                                </Link>
+
+                                <template
+                                    v-if="canManage && nextStatusActions(appointment.status).length"
+                                >
+                                    <button
+                                        v-for="action in nextStatusActions(appointment.status)"
+                                        :key="action.status"
+                                        type="button"
+                                        :disabled="processingAppointmentIds.includes(appointment.id)"
+                                        @click="updateAppointmentStatus(appointment, action.status)"
+                                        class="rounded-lg bg-teal-500 px-3 py-2 text-sm font-semibold text-slate-950 transition hover:bg-teal-400 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                        {{ action.label }}
+                                    </button>
+                                </template>
+
+                                <span v-else-if="!canManage" class="text-xs text-gray-500">
+                                    Read-only
+                                </span>
+                            </div>
+                        </div>
+                    </article>
+                </div>
+
+                <p class="mt-5 text-xs text-gray-500">
+                    This view refreshes periodically; it is not a real-time push connection.
+                    Clinical reasons and private notes are not displayed here.
+                </p>
             </div>
         </section>
     </div>
