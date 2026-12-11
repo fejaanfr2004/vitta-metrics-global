@@ -9,6 +9,7 @@ use Inertia\Inertia;
 use App\Http\Controllers\PatientController;
 use App\Http\Controllers\MedicalRecordController;
 use App\Http\Controllers\StaffController;
+use App\Http\Controllers\AppointmentController;
 Route::get('/', function () {
 
     if (! auth()->check()) {
@@ -98,6 +99,26 @@ Route::middleware([
 
     Route::get('/{unit}/staff/{staff}', [StaffController::class, 'show'])
         ->name('staff.show');
+
+    // Appointment Management
+    Route::get('/{unit}/appointments', [AppointmentController::class, 'index'])
+        ->name('appointments.index');
+
+    Route::get('/{unit}/appointments/create', [AppointmentController::class, 'create'])
+        ->name('appointments.create');
+
+    Route::post('/{unit}/appointments', [AppointmentController::class, 'store'])
+        ->name('appointments.store');
+
+    Route::get('/{unit}/appointments/{appointment}/edit', [AppointmentController::class, 'edit'])
+        ->name('appointments.edit');
+
+    Route::put('/{unit}/appointments/{appointment}', [AppointmentController::class, 'update'])
+        ->name('appointments.update');
+
+    Route::get('/{unit}/appointments/{appointment}', [AppointmentController::class, 'show'])
+        ->name('appointments.show');
+
 
 // Patient Management
 Route::get('/{unit}/patients', [PatientController::class, 'index'])

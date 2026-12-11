@@ -14,6 +14,7 @@ class Unit extends Model
         'name',
         'slug',
         'status',
+        'timezone',
     ];
 
     public function network(): BelongsTo
@@ -49,5 +50,11 @@ class Unit extends Model
     public function medicalRecords(): HasMany
     {
         return $this->hasMany(MedicalRecord::class);
+    }
+
+    // Appointments belonging to this clinic.
+    public function appointments(): HasMany
+    {
+        return $this->hasMany(Appointment::class);
     }
 }
