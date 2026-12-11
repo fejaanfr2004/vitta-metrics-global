@@ -12,6 +12,7 @@ defineProps({
     unit: Object,
     patient: Object,
     canUpdate: Boolean,
+    canViewMedicalRecords: Boolean,
 })
 </script>
 
@@ -42,6 +43,14 @@ defineProps({
                     class="rounded-lg border border-[#444] px-5 py-3 text-center font-medium text-gray-300 transition hover:bg-[#252525]"
                 >
                     Back to Patients
+                </Link>
+
+                <Link
+                    v-if="canViewMedicalRecords"
+                    :href="`/clinic/${unit.id}/patients/${patient.id}/medical-records`"
+                    class="rounded-lg border border-teal-600 px-5 py-3 text-center font-semibold text-teal-400 transition hover:bg-teal-900/20"
+                >
+                    Medical History
                 </Link>
 
                 <Link

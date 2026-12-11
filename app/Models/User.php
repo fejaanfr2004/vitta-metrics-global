@@ -48,6 +48,12 @@ class User extends Authenticatable
         return $this->hasMany(PlatformAdministrator::class, 'revoked_by');
     }
 
+    // Medical records authored by this doctor.
+    public function medicalRecordsAsDoctor(): HasMany
+    {
+        return $this->hasMany(MedicalRecord::class, 'doctor_id');
+    }
+
     public function isPlatformAdministrator(): bool
     {
         return $this->platformAdministratorGrants()

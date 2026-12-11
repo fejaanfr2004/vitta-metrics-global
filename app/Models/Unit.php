@@ -44,4 +44,10 @@ class Unit extends Model
     {
         return $this->hasMany(Patient::class, 'owner_unit_id');
     }
+
+    // Medical records created and stored by this clinic.
+    public function medicalRecords(): HasMany
+    {
+        return $this->hasMany(MedicalRecord::class);
+    }
 }

@@ -163,6 +163,7 @@ class PatientController extends Controller
         'address' => $patientRecord->address,
     ],
     'canUpdate' => $request->user()->can('patients.update'),
+    'canViewMedicalRecords' => $request->user()->can('medical_records.view'),
 ]);    }
 
     // Display the patient editing form.

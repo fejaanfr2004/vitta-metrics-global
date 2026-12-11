@@ -6,7 +6,8 @@ use App\Http\Middleware\EnsurePlatformAdministrator;
 use App\Http\Middleware\SetActiveTenant;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
-
+use App\Http\Controllers\PatientController;
+use App\Http\Controllers\MedicalRecordController;
 Route::get('/', function () {
 
     if (! auth()->check()) {
@@ -74,5 +75,47 @@ Route::middleware([
 
     Route::get('/{unit}/dashboard', [UnitController::class, 'dashboard'])
         ->name('dashboard');
+// Patient Management
+Route::get('/{unit}/patients', [PatientController::class, 'index'])
+    ->name('patients.index');
 
+Route::get('/{unit}/patients/create', [PatientController::class, 'create'])
+    ->name('patients.create');
+
+Route::post('/{unit}/patients', [PatientController::class, 'store'])
+    ->name('patients.store');
+
+Route::get('/{unit}/patients/{patient}/edit', [PatientController::class, 'edit'])
+    ->name('patients.edit');
+
+Route::put('/{unit}/patients/{patient}', [PatientController::class, 'update'])
+    ->name('patients.update');
+
+Route::get('/{unit}/patients/{patient}', [PatientController::class, 'show'])
+    ->name('patients.show');
+
+// Medical Records
+Route::get('/{unit}/patients/{patient}/medical-records',
+    [MedicalRecordController::class, 'index']
+)->name('medical-records.index');
+
+Route::get('/{unit}/patients/{patient}/medical-records/create',
+    [MedicalRecordController::class, 'create']
+)->name('medical-records.create');
+
+Route::post('/{unit}/patients/{patient}/medical-records',
+    [MedicalRecordController::class, 'store']
+)->name('medical-records.store');
+
+Route::get('/{unit}/patients/{patient}/medical-records/{medicalRecord}/edit',
+    [MedicalRecordController::class, 'edit']
+)->name('medical-records.edit');
+
+Route::put('/{unit}/patients/{patient}/medical-records/{medicalRecord}',
+    [MedicalRecordController::class, 'update']
+)->name('medical-records.update');
+
+Route::get('/{unit}/patients/{patient}/medical-records/{medicalRecord}',
+    [MedicalRecordController::class, 'show']
+)->name('medical-records.show');
 });
