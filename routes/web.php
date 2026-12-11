@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use App\Http\Controllers\PatientController;
 use App\Http\Controllers\MedicalRecordController;
+use App\Http\Controllers\StaffController;
 Route::get('/', function () {
 
     if (! auth()->check()) {
@@ -75,6 +76,29 @@ Route::middleware([
 
     Route::get('/{unit}/dashboard', [UnitController::class, 'dashboard'])
         ->name('dashboard');
+
+    // Clinic Staff Management
+    Route::get('/{unit}/staff', [StaffController::class, 'index'])
+        ->name('staff.index');
+
+    Route::get('/{unit}/staff/create', [StaffController::class, 'create'])
+        ->name('staff.create');
+
+    Route::post('/{unit}/staff', [StaffController::class, 'store'])
+        ->name('staff.store');
+
+    Route::get('/{unit}/staff/{staff}/edit', [StaffController::class, 'edit'])
+        ->name('staff.edit');
+
+    Route::put('/{unit}/staff/{staff}', [StaffController::class, 'update'])
+        ->name('staff.update');
+
+    Route::patch('/{unit}/staff/{staff}/status', [StaffController::class, 'updateStatus'])
+        ->name('staff.status');
+
+    Route::get('/{unit}/staff/{staff}', [StaffController::class, 'show'])
+        ->name('staff.show');
+
 // Patient Management
 Route::get('/{unit}/patients', [PatientController::class, 'index'])
     ->name('patients.index');

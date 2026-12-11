@@ -91,6 +91,12 @@ class SetActiveTenant
         $request->attributes->set('activeUnit', $unit);
         $request->attributes->set('activeNetwork', $network);
 
+        // Capture clinic-specific staff management permission.
+        $request->attributes->set(
+            'canManageStaff',
+            $user->can('clinic_users.manage')
+        );
+
         try {
             return $next($request);
 

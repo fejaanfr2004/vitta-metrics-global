@@ -69,6 +69,7 @@ class HandleInertiaRequests extends Middleware
             ] : null,
 
             'dashboard_url' => $dashboardUrl,
+            'can_manage_staff' => (bool) $request->attributes->get('canManageStaff', false),
         ];
     }
 }
