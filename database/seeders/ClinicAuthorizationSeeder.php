@@ -69,6 +69,7 @@ class ClinicAuthorizationSeeder extends Seeder
                     'patient_consents.manage',
                     'appointments.view',
                     'appointments.manage',
+                    'medical_records.view',
                     'billing.view',
                     'billing.manage',
                     'clinic_users.manage',
