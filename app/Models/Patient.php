@@ -64,4 +64,10 @@ class Patient extends Model
             ->orderByDesc('occurred_at')
             ->orderByDesc('id');
     }
+
+    // CRM enquiries converted into this registered patient.
+    public function crmLeads(): HasMany
+    {
+        return $this->hasMany(CrmLead::class, 'converted_patient_id');
+    }
 }

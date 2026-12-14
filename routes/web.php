@@ -12,6 +12,7 @@ use App\Http\Controllers\PatientAuditController;
 use App\Http\Controllers\MedicalRecordController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\AppointmentController;
+use App\Http\Controllers\CrmLeadController;
 Route::get('/', function () {
 
     if (! auth()->check()) {
@@ -102,7 +103,35 @@ Route::middleware([
     Route::get('/{unit}/staff/{staff}', [StaffController::class, 'show'])
         ->name('staff.show');
 
-    // Appointment Management
+    // Patient CRM
+    Route::get('/{unit}/crm', [CrmLeadController::class, 'index'])
+        ->name('crm.index');
+
+    Route::post('/{unit}/crm/leads', [CrmLeadController::class, 'store'])
+        ->name('crm.leads.store');
+
+    Route::put('/{unit}/crm/leads/{lead}', [CrmLeadController::class, 'update'])
+        ->name('crm.leads.update');
+
+    Route::patch('/{unit}/crm/leads/{lead}/stage', [CrmLeadController::class, 'updateStage'])
+        ->name('crm.leads.stage');
+
+    Route::patch('/{unit}/crm/leads/{lead}/assign', [CrmLeadController::class, 'assign'])
+        ->name('crm.leads.assign');
+
+    Route::post('/{unit}/crm/leads/{lead}/activities', [CrmLeadController::class, 'storeActivity'])
+        ->name('crm.leads.activities.store');
+
+    Route::post('/{unit}/crm/tags', [CrmLeadController::class, 'storeTag'])
+        ->name('crm.tags.store');
+
+    Route::put('/{unit}/crm/leads/{lead}/tags', [CrmLeadController::class, 'syncTags'])
+        ->name('crm.leads.tags.sync');
+
+    Route::post('/{unit}/crm/leads/{lead}/convert', [CrmLeadController::class, 'convert'])
+        ->name('crm.leads.convert');
+
+// Appointment Management
     Route::get('/{unit}/appointments', [AppointmentController::class, 'index'])
         ->name('appointments.index');
 

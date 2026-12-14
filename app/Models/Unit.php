@@ -69,4 +69,28 @@ class Unit extends Model
     {
         return $this->hasMany(PatientAuditEvent::class);
     }
+
+    // CRM leads belonging to this clinic.
+    public function crmLeads(): HasMany
+    {
+        return $this->hasMany(CrmLead::class);
+    }
+
+    // CRM segmentation tags belonging to this clinic.
+    public function crmTags(): HasMany
+    {
+        return $this->hasMany(CrmTag::class);
+    }
+
+    // CRM activities belonging to this clinic.
+    public function crmLeadActivities(): HasMany
+    {
+        return $this->hasMany(CrmLeadActivity::class);
+    }
+
+    // CRM lead stage history belonging to this clinic.
+    public function crmLeadStageHistories(): HasMany
+    {
+        return $this->hasMany(CrmLeadStageHistory::class);
+    }
 }

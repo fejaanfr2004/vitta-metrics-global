@@ -5,44 +5,25 @@ namespace Database\Seeders;
 use App\Models\Unit;
 use Illuminate\Database\Seeder;
 use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 
 class ClinicAuthorizationSeeder extends Seeder
 {
     public function run(): void
     {
-        // Select Jaipur Central Clinic.
-        $unit = Unit::findOrFail(1);
-
         $registrar = app(PermissionRegistrar::class);
 
+        $registrar->setPermissionsTeamId(null);
         $registrar->forgetCachedPermissions();
 
-        // Global permissions shared across clinics.
         $permissions = [
-            'dashboard.view',
-
-            'patients.view',
-            'patients.create',
-            'patients.update',
-            'patient_audit.view',
-
-            'patient_consents.view',
-            'patient_consents.manage',
-
-            'appointments.view',
-            'appointments.manage',
-
-            'medical_records.view',
-            'medical_records.create',
-            'medical_records.update',
-
-            'billing.view',
-            'billing.manage',
-
-            'clinic_users.manage',
-            'clinic_settings.manage',
+            'crm.view',
+            'crm.create',
+            'crm.update',
+            'crm.assign',
+            'crm.manage_tags',
+            'crm.manage_activities',
+            'crm.convert',
         ];
 
         foreach ($permissions as $permissionName) {
@@ -52,75 +33,56 @@ class ClinicAuthorizationSeeder extends Seeder
             ]);
         }
 
-        // Select the clinic as the active Spatie team.
-        $registrar->setPermissionsTeamId($unit->id);
+        $rolePermissions = [
+            'Clinic Administrator' => $permissions,
+
+            'Receptionist' => [
+                'crm.view',
+                'crm.create',
+                'crm.update',
+                'crm.assign',
+                'crm.manage_activities',
+                'crm.convert',
+            ],
+
+            'Doctor' => [],
+        ];
+
+        $configured = 0;
 
         try {
+            foreach (Unit::query()->orderBy('id')->get() as $unit) {
+                $registrar->setPermissionsTeamId($unit->id);
+                $registrar->forgetCachedPermissions();
 
-            $rolePermissions = [
+                foreach ($rolePermissions as $roleName => $permissionNames) {
+                    if ($permissionNames === []) {
+                        continue;
+                    }
 
-                'Clinic Administrator' => [
-                    'dashboard.view',
-                    'patients.view',
-                    'patients.create',
-                    'patients.update',
-                    'patient_audit.view',
-                    'patient_consents.view',
-                    'patient_consents.manage',
-                    'appointments.view',
-                    'appointments.manage',
-                    'medical_records.view',
-                    'billing.view',
-                    'billing.manage',
-                    'clinic_users.manage',
-                    'clinic_settings.manage',
-                ],
+                    $role = \Spatie\Permission\Models\Role::query()
+                        ->where('tenant_id', $unit->id)
+                        ->where('name', $roleName)
+                        ->where('guard_name', 'web')
+                        ->first();
 
-                'Doctor' => [
-                    'dashboard.view',
-                    'patients.view',
-                    'patient_consents.view',
-                    'appointments.view',
-                    'medical_records.view',
-                    'medical_records.create',
-                    'medical_records.update',
-                ],
+                    if (! $role) {
+                        continue;
+                    }
 
-                'Receptionist' => [
-                    'dashboard.view',
-                    'patients.view',
-                    'patients.create',
-                    'patients.update',
-                    'patient_consents.view',
-                    'patient_consents.manage',
-                    'appointments.view',
-                    'appointments.manage',
-                ],
+                    // Add CRM permissions without removing existing permissions.
+                    $role->givePermissionTo($permissionNames);
 
-            ];
-
-            foreach ($rolePermissions as $roleName => $permissionNames) {
-
-                // Explicitly associate each role with this clinic.
-                $role = Role::firstOrCreate([
-                    'tenant_id' => $unit->id,
-                    'name' => $roleName,
-                    'guard_name' => 'web',
-                ]);
-
-                $role->syncPermissions($permissionNames);
+                    $configured++;
+                }
             }
-
         } finally {
-
-            // Reset Spatie's active tenant context.
             $registrar->setPermissionsTeamId(null);
-
             $registrar->forgetCachedPermissions();
         }
 
         $this->command->info(
-            'Clinic authorization configured for Unit ID ' . $unit->id
+            "CRM permissions added to {$configured} existing clinic roles."
         );
     }
 }
