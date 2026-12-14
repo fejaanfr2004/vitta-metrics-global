@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Patient;
+use App\Models\PatientAuditEvent;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\DB;
@@ -126,7 +127,9 @@ class PatientController extends Controller
             ]);
         }
 
-        DB::transaction(function () use ($unit, $validated) {
+        $recordedBy = $request->user()->id;
+
+        DB::transaction(function () use ($unit, $validated, $recordedBy) {
             $patient = new Patient($validated);
 
             // Set tenant ownership through trusted backend code.
@@ -143,6 +146,28 @@ class PatientController extends Controller
             // Associate the patient with this clinic only.
             $unit->patients()->attach($patient->id, [
                 'status' => 'active',
+            ]);
+
+            // Record field names only. Never store patient values.
+            $auditedFields = [
+                'first_name',
+                'last_name',
+                'date_of_birth',
+                'sex',
+                'email',
+                'phone',
+                'address',
+            ];
+
+            PatientAuditEvent::create([
+                'unit_id' => $unit->id,
+                'patient_id' => $patient->id,
+                'recorded_by' => $recordedBy,
+                'action' => 'created',
+                'changed_fields' => array_values(
+                    array_intersect($auditedFields, array_keys($validated))
+                ),
+                'occurred_at' => now()->utc(),
             ]);
         });
 
@@ -248,22 +273,24 @@ class PatientController extends Controller
             ->where('patients.id', $patient)
             ->firstOrFail();
 
-      return Inertia::render('Clinic/Patients/Show', [
-    'unit' => $unit->only(['id', 'name']),
-    'patient' => [
-        'id' => $patientRecord->id,
-        'first_name' => $patientRecord->first_name,
-        'last_name' => $patientRecord->last_name,
-        'date_of_birth' => $patientRecord->date_of_birth?->format('Y-m-d'),
-        'sex' => $patientRecord->sex,
-        'email' => $patientRecord->email,
-        'phone' => $patientRecord->phone,
-        'address' => $patientRecord->address,
-    ],
-    'canUpdate' => $request->user()->can('patients.update'),
-    'canViewMedicalRecords' => $request->user()->can('medical_records.view'),
-    'canViewConsents' => $request->user()->can('patient_consents.view'),
-]);    }
+        return Inertia::render('Clinic/Patients/Show', [
+            'unit' => $unit->only(['id', 'name']),
+            'patient' => [
+                'id' => $patientRecord->id,
+                'first_name' => $patientRecord->first_name,
+                'last_name' => $patientRecord->last_name,
+                'date_of_birth' => $patientRecord->date_of_birth?->format('Y-m-d'),
+                'sex' => $patientRecord->sex,
+                'email' => $patientRecord->email,
+                'phone' => $patientRecord->phone,
+                'address' => $patientRecord->address,
+            ],
+            'canUpdate' => $request->user()->can('patients.update'),
+            'canViewMedicalRecords' => $request->user()->can('medical_records.view'),
+            'canViewConsents' => $request->user()->can('patient_consents.view'),
+            'canViewAudit' => $request->user()->can('patient_audit.view'),
+        ]);
+    }
 
     // Display the patient editing form.
     public function edit(Request $request, int $unit, int $patient)
@@ -325,7 +352,51 @@ class PatientController extends Controller
             'address' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $patientRecord->update($validated);
+        $recordedBy = $request->user()->id;
+
+        DB::transaction(function () use (
+            $patientRecord,
+            $validated,
+            $unit,
+            $recordedBy
+        ) {
+            // Lock the patient row while comparing and saving changes.
+            $lockedPatient = Patient::whereKey($patientRecord->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $lockedPatient->fill($validated);
+
+            $auditedFields = [
+                'first_name',
+                'last_name',
+                'date_of_birth',
+                'sex',
+                'email',
+                'phone',
+                'address',
+            ];
+
+            $changedFields = array_values(array_intersect(
+                $auditedFields,
+                array_keys($lockedPatient->getDirty())
+            ));
+
+            if ($changedFields === []) {
+                return;
+            }
+
+            $lockedPatient->save();
+
+            PatientAuditEvent::create([
+                'unit_id' => $unit->id,
+                'patient_id' => $lockedPatient->id,
+                'recorded_by' => $recordedBy,
+                'action' => 'updated',
+                'changed_fields' => $changedFields,
+                'occurred_at' => now()->utc(),
+            ]);
+        });
 
         return redirect()
             ->route('clinic.patients.show', [

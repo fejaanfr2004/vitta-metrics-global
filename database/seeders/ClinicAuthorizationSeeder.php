@@ -26,6 +26,7 @@ class ClinicAuthorizationSeeder extends Seeder
             'patients.view',
             'patients.create',
             'patients.update',
+            'patient_audit.view',
 
             'patient_consents.view',
             'patient_consents.manage',
@@ -63,6 +64,7 @@ class ClinicAuthorizationSeeder extends Seeder
                     'patients.view',
                     'patients.create',
                     'patients.update',
+                    'patient_audit.view',
                     'patient_consents.view',
                     'patient_consents.manage',
                     'appointments.view',

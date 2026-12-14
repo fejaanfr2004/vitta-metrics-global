@@ -57,4 +57,11 @@ class Patient extends Model
             ->orderBy('occurred_at')
             ->orderBy('id');
     }
+
+    public function auditEvents(): HasMany
+    {
+        return $this->hasMany(PatientAuditEvent::class)
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id');
+    }
 }

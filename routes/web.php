@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use App\Http\Controllers\PatientController;
 use App\Http\Controllers\PatientConsentController;
+use App\Http\Controllers\PatientAuditController;
 use App\Http\Controllers\MedicalRecordController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\AppointmentController;
@@ -143,6 +144,11 @@ Route::put('/{unit}/patients/{patient}', [PatientController::class, 'update'])
 
 Route::get('/{unit}/patients/{patient}', [PatientController::class, 'show'])
     ->name('patients.show');
+
+// Patient Audit History (read-only).
+Route::get('/{unit}/patients/{patient}/audit-history',
+    [PatientAuditController::class, 'index']
+)->name('patient-audit.index');
 
 // Patient Consent Management
 Route::get('/{unit}/patients/{patient}/consents',
