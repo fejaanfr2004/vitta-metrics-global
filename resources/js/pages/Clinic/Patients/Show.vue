@@ -13,6 +13,7 @@ defineProps({
     patient: Object,
     canUpdate: Boolean,
     canViewMedicalRecords: Boolean,
+    canViewConsents: Boolean,
 })
 </script>
 
@@ -51,6 +52,14 @@ defineProps({
                     class="rounded-lg border border-teal-600 px-5 py-3 text-center font-semibold text-teal-400 transition hover:bg-teal-900/20"
                 >
                     Medical History
+                </Link>
+
+                <Link
+                    v-if="canViewConsents"
+                    :href="`/clinic/${unit.id}/patients/${patient.id}/consents`"
+                    class="rounded-lg border border-[#d4af72] px-5 py-3 text-center font-semibold text-[#d4af72] transition hover:bg-[#d4af72]/10"
+                >
+                    Consent History
                 </Link>
 
                 <Link

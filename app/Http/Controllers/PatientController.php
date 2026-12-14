@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Patient;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 
@@ -106,10 +107,26 @@ class PatientController extends Controller
             'email' => ['nullable', 'email', 'max:190'],
             'phone' => ['nullable', 'string', 'max:30'],
             'address' => ['nullable', 'string', 'max:2000'],
+            'confirm_duplicate' => ['sometimes', 'boolean'],
         ]);
 
-        DB::transaction(function () use ($unit, $validated) {
+        $confirmedDuplicate = (bool) ($validated['confirm_duplicate'] ?? false);
 
+        unset($validated['confirm_duplicate']);
+
+        if (
+            ! $confirmedDuplicate
+            && $this->hasPotentialDuplicate($unit, $validated)
+        ) {
+            throw ValidationException::withMessages([
+                'duplicate_confirmation' =>
+                    'A possible matching patient already exists in this clinic. '
+                    . 'Please review your clinic records and confirm if you want '
+                    . 'to register this as a separate patient.',
+            ]);
+        }
+
+        DB::transaction(function () use ($unit, $validated) {
             $patient = new Patient($validated);
 
             // Set tenant ownership through trusted backend code.
@@ -134,8 +151,89 @@ class PatientController extends Controller
             ->with('success', 'Patient registered successfully.');
     }
 
+    /**
+     * Check for possible duplicates within the active clinic only.
+     *
+     * This method returns only a boolean. It never exposes another
+     * patient's details to the registration form.
+     */
+    private function hasPotentialDuplicate($unit, array $validated): bool
+    {
+        $email = strtolower(trim($validated['email'] ?? ''));
+
+        $phone = preg_replace('/\D+/', '', $validated['phone'] ?? '');
+
+        $firstName = strtolower(trim($validated['first_name'] ?? ''));
+
+        $lastName = strtolower(trim($validated['last_name'] ?? ''));
+
+        $dateOfBirth = $validated['date_of_birth'] ?? null;
+
+        if ($email === '' && $phone === '' && ! (
+            $firstName !== ''
+            && $lastName !== ''
+            && $dateOfBirth
+        )) {
+            return false;
+        }
+
+        $existingPatients = $unit->patients()
+            ->wherePivot('status', 'active')
+            ->get([
+                'patients.id',
+                'patients.first_name',
+                'patients.last_name',
+                'patients.date_of_birth',
+                'patients.email',
+                'patients.phone',
+            ]);
+
+        foreach ($existingPatients as $existingPatient) {
+            $existingEmail = strtolower(trim($existingPatient->email ?? ''));
+
+            $existingPhone = preg_replace(
+                '/\D+/',
+                '',
+                $existingPatient->phone ?? ''
+            );
+
+            $existingFirstName = strtolower(
+                trim($existingPatient->first_name ?? '')
+            );
+
+            $existingLastName = strtolower(
+                trim($existingPatient->last_name ?? '')
+            );
+
+            $existingDateOfBirth = $existingPatient->date_of_birth
+                ? $existingPatient->date_of_birth->format('Y-m-d')
+                : null;
+
+            $emailMatches = $email !== ''
+                && $existingEmail !== ''
+                && $email === $existingEmail;
+
+            $phoneMatches = $phone !== ''
+                && $existingPhone !== ''
+                && $phone === $existingPhone;
+
+            $identityMatches = $firstName !== ''
+                && $lastName !== ''
+                && $dateOfBirth !== null
+                && $firstName === $existingFirstName
+                && $lastName === $existingLastName
+                && $dateOfBirth === $existingDateOfBirth;
+
+            if ($emailMatches || $phoneMatches || $identityMatches) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     // Display a patient's profile.
-    public function show(Request $request, int $patient)
+    public function show(Request $request, int $unit, int $patient)
     {
         $unit = $this->activeUnit($request);
 
@@ -164,10 +262,11 @@ class PatientController extends Controller
     ],
     'canUpdate' => $request->user()->can('patients.update'),
     'canViewMedicalRecords' => $request->user()->can('medical_records.view'),
+    'canViewConsents' => $request->user()->can('patient_consents.view'),
 ]);    }
 
     // Display the patient editing form.
-    public function edit(Request $request, int $patient)
+    public function edit(Request $request, int $unit, int $patient)
     {
         $unit = $this->activeUnit($request);
 
@@ -198,7 +297,7 @@ class PatientController extends Controller
     }
 
     // Update an existing patient.
-    public function update(Request $request, int $patient)
+    public function update(Request $request, int $unit, int $patient)
     {
         $unit = $this->activeUnit($request);
 

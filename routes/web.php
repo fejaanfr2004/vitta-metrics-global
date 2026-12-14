@@ -7,6 +7,7 @@ use App\Http\Middleware\SetActiveTenant;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use App\Http\Controllers\PatientController;
+use App\Http\Controllers\PatientConsentController;
 use App\Http\Controllers\MedicalRecordController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\AppointmentController;
@@ -142,6 +143,16 @@ Route::put('/{unit}/patients/{patient}', [PatientController::class, 'update'])
 
 Route::get('/{unit}/patients/{patient}', [PatientController::class, 'show'])
     ->name('patients.show');
+
+// Patient Consent Management
+Route::get('/{unit}/patients/{patient}/consents',
+    [PatientConsentController::class, 'index']
+)->name('patient-consents.index');
+
+Route::post('/{unit}/patients/{patient}/consents',
+    [PatientConsentController::class, 'store']
+)->name('patient-consents.store');
+
 
 // Medical Records
 Route::get('/{unit}/patients/{patient}/medical-records',

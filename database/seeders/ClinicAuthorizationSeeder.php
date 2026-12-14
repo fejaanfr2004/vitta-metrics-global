@@ -27,6 +27,9 @@ class ClinicAuthorizationSeeder extends Seeder
             'patients.create',
             'patients.update',
 
+            'patient_consents.view',
+            'patient_consents.manage',
+
             'appointments.view',
             'appointments.manage',
 
@@ -60,6 +63,8 @@ class ClinicAuthorizationSeeder extends Seeder
                     'patients.view',
                     'patients.create',
                     'patients.update',
+                    'patient_consents.view',
+                    'patient_consents.manage',
                     'appointments.view',
                     'appointments.manage',
                     'billing.view',
@@ -71,6 +76,7 @@ class ClinicAuthorizationSeeder extends Seeder
                 'Doctor' => [
                     'dashboard.view',
                     'patients.view',
+                    'patient_consents.view',
                     'appointments.view',
                     'medical_records.view',
                     'medical_records.create',
@@ -82,6 +88,8 @@ class ClinicAuthorizationSeeder extends Seeder
                     'patients.view',
                     'patients.create',
                     'patients.update',
+                    'patient_consents.view',
+                    'patient_consents.manage',
                     'appointments.view',
                     'appointments.manage',
                 ],

@@ -44,8 +44,17 @@ class Patient extends Model
             'patient_id',
             'unit_id'
         )->withPivot(['status'])->withTimestamps();
-    }    public function medicalRecords(): HasMany
+    }
+
+    public function medicalRecords(): HasMany
     {
         return $this->hasMany(MedicalRecord::class);
+    }
+
+    public function consentEvents(): HasMany
+    {
+        return $this->hasMany(PatientConsentEvent::class)
+            ->orderBy('occurred_at')
+            ->orderBy('id');
     }
 }

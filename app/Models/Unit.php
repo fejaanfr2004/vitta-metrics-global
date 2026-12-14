@@ -57,4 +57,10 @@ class Unit extends Model
     {
         return $this->hasMany(Appointment::class);
     }
+
+    // Consent events recorded by this clinic.
+    public function patientConsentEvents(): HasMany
+    {
+        return $this->hasMany(PatientConsentEvent::class);
+    }
 }

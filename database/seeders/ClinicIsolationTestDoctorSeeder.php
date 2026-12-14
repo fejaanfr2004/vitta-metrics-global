@@ -90,6 +90,7 @@ class ClinicIsolationTestDoctorSeeder extends Seeder
                 $permissionNames = [
                     'dashboard.view',
                     'patients.view',
+                    'patient_consents.view',
                     'appointments.view',
                     'medical_records.view',
                     'medical_records.create',

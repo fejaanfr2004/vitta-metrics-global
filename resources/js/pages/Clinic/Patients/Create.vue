@@ -1,4 +1,3 @@
-
 <script setup>
 import AuthenticatedLayout from '../../../layouts/AuthenticatedLayout.vue'
 
@@ -20,10 +19,17 @@ const form = useForm({
     email: '',
     phone: '',
     address: '',
+    confirm_duplicate: false,
 })
 
 function submit() {
-    form.post(`/clinic/${props.unit.id}/patients`)
+    form.post(`/clinic/${props.unit.id}/patients`, {
+        onError: (errors) => {
+            if (errors.duplicate_confirmation) {
+                form.confirm_duplicate = false
+            }
+        },
+    })
 }
 </script>
 
@@ -171,6 +177,7 @@ function submit() {
                     </p>
                 </div>
 
+                <!-- Address -->
                 <div class="md:col-span-2">
                     <label class="mb-2 block text-sm font-medium text-gray-300">
                         Address (Optional)
@@ -191,6 +198,42 @@ function submit() {
 
             </div>
 
+            <!-- Duplicate warning -->
+            <div
+                v-if="form.errors.duplicate_confirmation"
+                class="mt-8 rounded-xl border border-amber-500/40 bg-amber-500/10 p-5"
+            >
+                <div class="flex items-start gap-3">
+                    <div class="text-xl text-amber-400">
+                        ⚠
+                    </div>
+
+                    <div>
+                        <h2 class="font-semibold text-amber-300">
+                            Possible Duplicate Patient
+                        </h2>
+
+                        <p class="mt-2 text-sm leading-6 text-gray-300">
+                            {{ form.errors.duplicate_confirmation }}
+                        </p>
+
+                        <label class="mt-4 flex cursor-pointer items-start gap-3">
+                            <input
+                                v-model="form.confirm_duplicate"
+                                type="checkbox"
+                                class="mt-1 h-4 w-4 accent-[#d4af72]"
+                            />
+
+                            <span class="text-sm text-gray-200">
+                                I have reviewed the possible duplicate warning
+                                and confirm that this should be registered as
+                                a separate patient record.
+                            </span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
             <!-- Buttons -->
             <div class="mt-8 flex flex-col-reverse gap-3 border-t border-[#292929] pt-6 sm:flex-row sm:justify-end">
 
@@ -203,7 +246,7 @@ function submit() {
 
                 <button
                     type="submit"
-                    :disabled="form.processing"
+                    :disabled="form.processing || (form.errors.duplicate_confirmation && !form.confirm_duplicate)"
                     class="rounded-lg bg-[#d4af72] px-6 py-3 font-semibold text-black transition hover:bg-[#f0d39e] disabled:cursor-not-allowed disabled:opacity-50"
                 >
                     {{ form.processing ? 'Saving...' : 'Save Patient' }}
@@ -214,4 +257,3 @@ function submit() {
 
     </div>
 </template>
-
