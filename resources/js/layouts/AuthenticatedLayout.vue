@@ -53,6 +53,11 @@ const surveysUrl = computed(() => {
     return unitId ? `/clinic/${unitId}/crm/surveys` : null;
 });
 
+const marketingPerformanceUrl = computed(() => {
+    const unitId = workspace.value.unit?.id;
+    return unitId ? `/clinic/${unitId}/crm/marketing/performance` : null;
+});
+
 const canViewCrm = computed(
     () => workspace.value.can_view_crm === true
 );
@@ -167,6 +172,14 @@ function signOut() {
                         NPS & Surveys
                     </Link>
 
+                    <Link
+                        v-if="!isPlatformAdmin && canViewCrm && marketingPerformanceUrl"
+                        :href="marketingPerformanceUrl"
+                        class="rounded-lg px-3 py-2 text-sm text-slate-300 transition hover:bg-slate-800 hover:text-white"
+                    >
+                        Marketing Performance
+                    </Link>
+
                     <div class="mx-2 h-8 border-l border-slate-700"></div>
 
                     <div class="max-w-44">
@@ -257,6 +270,15 @@ function signOut() {
                     class="block rounded-lg px-3 py-3 text-sm text-slate-200 hover:bg-slate-800"
                 >
                     NPS & Patient Surveys
+                </Link>
+
+                <Link
+                    v-if="!isPlatformAdmin && canViewCrm && marketingPerformanceUrl"
+                    :href="marketingPerformanceUrl"
+                    @click="menuOpen = false"
+                    class="block rounded-lg px-3 py-3 text-sm text-slate-200 hover:bg-slate-800"
+                >
+                    Marketing Performance
                 </Link>
 
                 <div class="border-t border-slate-800 pt-3">

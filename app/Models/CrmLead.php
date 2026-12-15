@@ -27,6 +27,7 @@ class CrmLead extends Model
 
     protected $fillable = [
         'unit_id',
+        'crm_campaign_id',
         'created_by',
         'assigned_to',
         'converted_patient_id',
@@ -49,6 +50,11 @@ class CrmLead extends Model
             'last_contacted_at' => 'datetime',
             'converted_at' => 'datetime',
         ];
+    }
+
+    public function campaign(): BelongsTo
+    {
+        return $this->belongsTo(CrmCampaign::class, 'crm_campaign_id');
     }
 
     public function unit(): BelongsTo

@@ -25,6 +25,7 @@ class ClinicAuthorizationSeeder extends Seeder
             'crm.manage_activities',
             'crm.manage_recall',
             'crm.manage_campaigns',
+            'crm.manage_marketing_spend',
             'crm.convert',
         ];
 

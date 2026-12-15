@@ -117,6 +117,9 @@ class CrmLeadController extends Controller
                 ['value' => 'converted', 'label' => 'Converted'],
                 ['value' => 'lost', 'label' => 'Lost'],
             ],
+            'campaigns' => $unit->crmCampaigns()
+                ->orderByDesc('created_at')
+                ->get(['id', 'name']),
             'staff' => $unit->users()
                 ->wherePivot('status', 'active')
                 ->orderBy('users.name')
@@ -152,6 +155,13 @@ class CrmLeadController extends Controller
             'phone' => ['nullable', 'string', 'max:40'],
             'source' => ['nullable', 'string', 'max:100'],
             'source_details' => ['nullable', 'string', 'max:2000'],
+            'crm_campaign_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('crm_campaigns', 'id')->where(
+                    fn ($query) => $query->where('unit_id', $unit->id)
+                ),
+            ],
             'notes' => ['nullable', 'string', 'max:5000'],
             'assigned_to' => ['nullable', 'integer'],
         ]);

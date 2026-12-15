@@ -16,6 +16,7 @@ use App\Http\Controllers\CrmLeadController;
 use App\Http\Controllers\PatientRecallController;
 use App\Http\Controllers\PatientMarketingController;
 use App\Http\Controllers\PatientSurveyController;
+use App\Http\Controllers\MarketingPerformanceController;
 Route::get('/', function () {
 
     if (! auth()->check()) {
@@ -87,6 +88,15 @@ Route::middleware([
     'auth',
     SetActiveTenant::class,
 ])->prefix('clinic')->name('clinic.')->group(function () {
+
+    Route::get('/{unit}/crm/marketing/performance', [MarketingPerformanceController::class, 'index'])
+        ->name('crm.marketing.performance');
+
+    Route::post('/{unit}/crm/marketing/performance/expenses', [MarketingPerformanceController::class, 'storeExpense'])
+        ->name('crm.marketing.expenses.store');
+
+    Route::post('/{unit}/crm/marketing/performance/revenues', [MarketingPerformanceController::class, 'storeRevenue'])
+        ->name('crm.marketing.revenues.store');
 
     Route::get('/{unit}/dashboard', [UnitController::class, 'dashboard'])
         ->name('dashboard');

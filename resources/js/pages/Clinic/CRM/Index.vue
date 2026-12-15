@@ -10,6 +10,7 @@ const props = defineProps({
     leads: Object,
     stages: Array,
     staff: Array,
+    campaigns: Array,
     tags: Array,
     filters: Object,
     permissions: Object,
@@ -31,6 +32,7 @@ const leadForm = reactive({
     phone: '',
     source: '',
     source_details: '',
+    crm_campaign_id: '',
     notes: '',
     assigned_to: '',
 });
@@ -93,6 +95,7 @@ function createLead() {
     router.post(`/clinic/${props.unit.id}/crm/leads`, {
         ...leadForm,
         assigned_to: leadForm.assigned_to || null,
+        crm_campaign_id: leadForm.crm_campaign_id || null,
     }, {
         preserveScroll: true,
         onSuccess: () => {
@@ -104,6 +107,7 @@ function createLead() {
                 phone: '',
                 source: '',
                 source_details: '',
+                crm_campaign_id: '',
                 notes: '',
                 assigned_to: '',
             });
@@ -544,6 +548,24 @@ function convertLead(lead) {
                             </option>
                         </select>
                     </div>
+                </div>
+
+                <div v-if="campaigns?.length">
+                    <label class="mb-1 block text-sm font-semibold text-slate-700">
+                        Acquisition campaign (optional)
+                    </label>
+                    <select
+                        v-model="leadForm.crm_campaign_id"
+                        class="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    >
+                        <option value="">No campaign attribution</option>
+                        <option v-for="campaign in campaigns" :key="campaign.id" :value="String(campaign.id)">
+                            {{ campaign.name }}
+                        </option>
+                    </select>
+                    <p class="mt-1 text-xs text-slate-500">
+                        Link this enquiry to the campaign that generated it.
+                    </p>
                 </div>
 
                 <div>
