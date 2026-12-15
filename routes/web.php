@@ -125,6 +125,12 @@ Route::middleware([
     Route::post('/{unit}/crm/tags', [CrmLeadController::class, 'storeTag'])
         ->name('crm.tags.store');
 
+    Route::patch('/{unit}/crm/tags/{tag}', [CrmLeadController::class, 'updateTag'])
+        ->name('crm.tags.update');
+
+    Route::delete('/{unit}/crm/tags/{tag}', [CrmLeadController::class, 'destroyTag'])
+        ->name('crm.tags.destroy');
+
     Route::put('/{unit}/crm/leads/{lead}/tags', [CrmLeadController::class, 'syncTags'])
         ->name('crm.leads.tags.sync');
 

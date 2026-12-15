@@ -10,6 +10,7 @@ use App\Models\Patient;
 use App\Models\PatientAuditEvent;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -87,6 +88,24 @@ class CrmLeadController extends Controller
             $query->where('stage', $request->stage);
         }
 
+        $tagId = $request->query('tag_id');
+
+        if ($tagId !== null && $tagId !== '') {
+            $validatedTag = $request->validate([
+                'tag_id' => [
+                    'integer',
+                    Rule::exists('crm_tags', 'id')->where(
+                        fn ($query) => $query->where('unit_id', $unit->id)
+                    ),
+                ],
+            ]);
+
+            $query->whereHas('tags', function ($tagQuery) use ($validatedTag, $activeUnit) {
+                $tagQuery->where('crm_tags.id', $validatedTag['tag_id'])
+                    ->where('crm_tags.unit_id', $unit->id);
+            });
+        }
+
         return Inertia::render('Clinic/CRM/Index', [
             'unit' => $unit->only(['id', 'name']),
             'leads' => $query->paginate(100)->withQueryString(),
@@ -108,6 +127,7 @@ class CrmLeadController extends Controller
             'filters' => [
                 'search' => $request->query('search', ''),
                 'stage' => $request->query('stage', ''),
+                'tag_id' => $request->query('tag_id', ''),
             ],
             'permissions' => [
                 'canCreate' => $request->user()->can('crm.create'),
@@ -307,7 +327,14 @@ class CrmLeadController extends Controller
         $this->authorizePermission($request, 'crm.manage_tags');
 
         $validated = $request->validate([
-            'name' => ['required', 'string', 'max:80'],
+            'name' => [
+                'required',
+                'string',
+                'max:80',
+                Rule::unique('crm_tags', 'name')->where(
+                    fn ($query) => $query->where('unit_id', $activeUnit->id)
+                ),
+            ],
             'color' => ['nullable', 'string', 'max:20'],
         ]);
 
@@ -318,6 +345,44 @@ class CrmLeadController extends Controller
         ]);
 
         return back()->with('success', 'CRM tag created.');
+    }
+
+    public function updateTag(Request $request, int $unit, int $tag)
+    {
+        $activeUnit = $this->activeUnit($request);
+        $this->authorizePermission($request, 'crm.manage_tags');
+
+        $crmTag = $activeUnit->crmTags()->whereKey($tag)->firstOrFail();
+
+        $validated = $request->validate([
+            'name' => [
+                'required',
+                'string',
+                'max:80',
+                Rule::unique('crm_tags', 'name')
+                    ->where(fn ($query) => $query->where('unit_id', $activeUnit->id))
+                    ->ignore($crmTag->id),
+            ],
+            'color' => ['nullable', 'string', 'max:20'],
+        ]);
+
+        $crmTag->update([
+            'name' => $validated['name'],
+            'color' => $validated['color'] ?? $crmTag->color,
+        ]);
+
+        return back()->with('success', 'CRM tag updated.');
+    }
+
+    public function destroyTag(Request $request, int $unit, int $tag)
+    {
+        $activeUnit = $this->activeUnit($request);
+        $this->authorizePermission($request, 'crm.manage_tags');
+
+        $crmTag = $activeUnit->crmTags()->whereKey($tag)->firstOrFail();
+        $crmTag->delete();
+
+        return back()->with('success', 'CRM tag deleted.');
     }
 
     public function syncTags(Request $request, int $unit, int $lead)
