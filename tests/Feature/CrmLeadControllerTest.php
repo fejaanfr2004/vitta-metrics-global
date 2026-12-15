@@ -50,6 +50,7 @@ class CrmLeadControllerTest extends TestCase
             'crm.manage_tags',
             'crm.manage_activities',
             'crm.convert',
+            'crm.delete',
         ];
 
         foreach ($permissions as $permission) {
@@ -256,6 +257,97 @@ class CrmLeadControllerTest extends TestCase
             'patient_id' => $patient->id,
             'recorded_by' => $this->administrator->id,
             'action' => 'created',
+        ]);
+    }
+
+    public function test_authorized_administrator_can_soft_delete_lead_and_preserve_stage_history(): void
+    {
+        $lead = $this->unit->crmLeads()->create([
+            'created_by' => $this->administrator->id,
+            'first_name' => 'Delete',
+            'last_name' => 'Preserve History',
+            'email' => 'preserve-history@example.test',
+            'stage' => CrmLead::STAGE_NEW,
+        ]);
+
+        $lead->stageHistories()->create([
+            'unit_id' => $this->unit->id,
+            'changed_by' => $this->administrator->id,
+            'from_stage' => null,
+            'to_stage' => CrmLead::STAGE_NEW,
+            'changed_at' => now()->utc(),
+        ]);
+
+        $this->actingAs($this->administrator)
+            ->delete(route('clinic.crm.leads.destroy', [
+                'unit' => $this->unit->id,
+                'lead' => $lead->id,
+            ]))
+            ->assertRedirect()
+            ->assertSessionHas('success');
+
+        $this->assertSoftDeleted('crm_leads', [
+            'id' => $lead->id,
+            'unit_id' => $this->unit->id,
+        ]);
+
+        $this->assertDatabaseHas('crm_lead_stage_histories', [
+            'unit_id' => $this->unit->id,
+            'crm_lead_id' => $lead->id,
+            'to_stage' => CrmLead::STAGE_NEW,
+        ]);
+
+        $this->assertNull(CrmLead::find($lead->id));
+    }
+
+    public function test_user_without_crm_delete_permission_cannot_delete_lead(): void
+    {
+        $lead = $this->unit->crmLeads()->create([
+            'created_by' => $this->administrator->id,
+            'first_name' => 'Protected',
+            'last_name' => 'Lead',
+            'stage' => CrmLead::STAGE_NEW,
+        ]);
+
+        $user = $this->createClinicUser(
+            'crm-delete-denied',
+            ['crm.view'],
+            'CRM Delete Denied Role'
+        );
+
+        $this->actingAs($user)
+            ->delete(route('clinic.crm.leads.destroy', [
+                'unit' => $this->unit->id,
+                'lead' => $lead->id,
+            ]))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('crm_leads', [
+            'id' => $lead->id,
+            'deleted_at' => null,
+        ]);
+    }
+
+    public function test_converted_lead_cannot_be_deleted(): void
+    {
+        $lead = $this->unit->crmLeads()->create([
+            'created_by' => $this->administrator->id,
+            'first_name' => 'Converted',
+            'last_name' => 'Patient Lead',
+            'stage' => CrmLead::STAGE_CONVERTED,
+        ]);
+
+        $this->actingAs($this->administrator)
+            ->delete(route('clinic.crm.leads.destroy', [
+                'unit' => $this->unit->id,
+                'lead' => $lead->id,
+            ]))
+            ->assertStatus(422);
+
+        $this->assertDatabaseHas('crm_leads', [
+            'id' => $lead->id,
+            'deleted_at' => null,
+            'stage' => CrmLead::STAGE_CONVERTED,
         ]);
     }
 

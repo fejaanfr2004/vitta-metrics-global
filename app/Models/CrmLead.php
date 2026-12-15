@@ -3,12 +3,15 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class CrmLead extends Model
 {
+    use SoftDeletes;
+
     public const STAGE_NEW = 'new_lead';
     public const STAGE_CONTACTED = 'contacted';
     public const STAGE_INTERESTED = 'interested';

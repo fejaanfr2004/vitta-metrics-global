@@ -139,6 +139,7 @@ class CrmLeadController extends Controller
                 'canManageTags' => $request->user()->can('crm.manage_tags'),
                 'canManageActivities' => $request->user()->can('crm.manage_activities'),
                 'canConvert' => $request->user()->can('crm.convert'),
+                'canDelete' => $request->user()->can('crm.delete'),
             ],
         ]);
     }
@@ -206,6 +207,10 @@ class CrmLeadController extends Controller
             'Converted leads cannot be edited.'
         );
 
+        if ($request->exists('assigned_to')) {
+            $this->authorizePermission($request, 'crm.assign');
+        }
+
         $validated = $request->validate([
             'first_name' => ['required', 'string', 'max:100'],
             'last_name' => ['nullable', 'string', 'max:100'],
@@ -214,11 +219,51 @@ class CrmLeadController extends Controller
             'source' => ['nullable', 'string', 'max:100'],
             'source_details' => ['nullable', 'string', 'max:2000'],
             'notes' => ['nullable', 'string', 'max:5000'],
+            'crm_campaign_id' => [
+                'nullable',
+                'integer',
+                Rule::exists('crm_campaigns', 'id')->where(
+                    fn ($query) => $query->where('unit_id', $activeUnit->id)
+                ),
+            ],
+            'assigned_to' => ['sometimes', 'nullable', 'integer'],
         ]);
+
+        if (array_key_exists('assigned_to', $validated)) {
+            $this->ensureActiveStaff(
+                $activeUnit,
+                $validated['assigned_to'] === null
+                    ? null
+                    : (int) $validated['assigned_to']
+            );
+        }
 
         $crmLead->update($validated);
 
         return back()->with('success', 'CRM lead updated successfully.');
+    }
+
+    public function destroy(Request $request, int $unit, int $lead)
+    {
+        $activeUnit = $this->activeUnit($request);
+        $this->authorizePermission($request, 'crm.delete');
+
+        DB::transaction(function () use ($activeUnit, $lead) {
+            $crmLead = $activeUnit->crmLeads()
+                ->whereKey($lead)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            abort_if(
+                $crmLead->stage === CrmLead::STAGE_CONVERTED,
+                422,
+                'Converted leads cannot be deleted.'
+            );
+
+            $crmLead->delete();
+        });
+
+        return back()->with('success', 'CRM lead deleted successfully. Its history has been preserved.');
     }
 
     public function updateStage(Request $request, int $unit, int $lead)

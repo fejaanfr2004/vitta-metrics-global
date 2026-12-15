@@ -27,6 +27,7 @@ class ClinicAuthorizationSeeder extends Seeder
             'crm.manage_campaigns',
             'crm.manage_marketing_spend',
             'crm.convert',
+            'crm.delete',
         ];
 
         foreach ($permissions as $permissionName) {

@@ -17,6 +17,7 @@ const props = defineProps({
 });
 
 const showLeadForm = ref(false);
+const editingLeadId = ref(null);
 const showActivityForm = ref(false);
 const showTagForm = ref(false);
 const editingTagId = ref(null);
@@ -88,31 +89,100 @@ function submitSearch() {
     });
 }
 
-function createLead() {
+function resetLeadForm() {
+    Object.assign(leadForm, {
+        first_name: '',
+        last_name: '',
+        email: '',
+        phone: '',
+        source: '',
+        source_details: '',
+        crm_campaign_id: '',
+        notes: '',
+        assigned_to: '',
+    });
+}
+
+function openCreateLead() {
+    editingLeadId.value = null;
+    resetLeadForm();
+    showLeadForm.value = true;
+}
+
+function editLead(lead) {
+    editingLeadId.value = lead.id;
+    Object.assign(leadForm, {
+        first_name: lead.first_name ?? '',
+        last_name: lead.last_name ?? '',
+        email: lead.email ?? '',
+        phone: lead.phone ?? '',
+        source: lead.source ?? '',
+        source_details: lead.source_details ?? '',
+        crm_campaign_id: lead.crm_campaign_id ? String(lead.crm_campaign_id) : '',
+        notes: lead.notes ?? '',
+        assigned_to: lead.assigned_to ? String(lead.assigned_to) : '',
+    });
+    showLeadForm.value = true;
+}
+
+function saveLead() {
     if (processing.value) return;
+
     processing.value = true;
 
-    router.post(`/clinic/${props.unit.id}/crm/leads`, {
+    const payload = {
         ...leadForm,
-        assigned_to: leadForm.assigned_to || null,
         crm_campaign_id: leadForm.crm_campaign_id || null,
-    }, {
+    };
+
+    if (props.permissions?.canAssign) {
+        payload.assigned_to = leadForm.assigned_to || null;
+    } else {
+        delete payload.assigned_to;
+    }
+
+    const options = {
         preserveScroll: true,
         onSuccess: () => {
             showLeadForm.value = false;
-            Object.assign(leadForm, {
-                first_name: '',
-                last_name: '',
-                email: '',
-                phone: '',
-                source: '',
-                source_details: '',
-                crm_campaign_id: '',
-                notes: '',
-                assigned_to: '',
-            });
+            editingLeadId.value = null;
+            resetLeadForm();
         },
-        onFinish: () => processing.value = false,
+        onFinish: () => {
+            processing.value = false;
+        },
+    };
+
+    if (editingLeadId.value) {
+        router.put(
+            `/clinic/${props.unit.id}/crm/leads/${editingLeadId.value}`,
+            payload,
+            options
+        );
+    } else {
+        router.post(
+            `/clinic/${props.unit.id}/crm/leads`,
+            {
+                ...payload,
+                assigned_to: props.permissions?.canAssign
+                    ? (leadForm.assigned_to || null)
+                    : null,
+            },
+            options
+        );
+    }
+}
+
+function deleteLead(lead) {
+    const fullName = [lead.first_name, lead.last_name].filter(Boolean).join(' ');
+    const confirmed = window.confirm(
+        `Archive "${fullName}"? The lead will disappear from the active CRM board, but its history will be preserved.`
+    );
+
+    if (!confirmed) return;
+
+    router.delete(`/clinic/${props.unit.id}/crm/leads/${lead.id}`, {
+        preserveScroll: true,
     });
 }
 
@@ -281,7 +351,7 @@ function convertLead(lead) {
 
                     <button
                         v-if="permissions.canCreate"
-                        @click="showLeadForm = true"
+                        @click="openCreateLead()"
                         class="rounded-xl bg-teal-600 px-5 py-3 text-sm font-bold text-white shadow hover:bg-teal-700"
                     >
                         + Add new lead
@@ -454,6 +524,22 @@ function convertLead(lead) {
 
                             <div class="mt-3 flex flex-wrap gap-2">
                                 <button
+                                    v-if="permissions.canUpdate && lead.stage !== 'converted'"
+                                    type="button"
+                                    class="rounded-lg border border-slate-600 px-3 py-2 text-sm font-medium text-slate-200 hover:bg-slate-700"
+                                    @click="editLead(lead)"
+                                >
+                                    Edit
+                                </button>
+                                <button
+                                    v-if="permissions.canDelete && lead.stage !== 'converted'"
+                                    type="button"
+                                    class="rounded-lg border border-red-500/40 px-3 py-2 text-sm font-medium text-red-300 hover:bg-red-500/10"
+                                    @click="deleteLead(lead)"
+                                >
+                                    Archive
+                                </button>
+                                <button
                                     v-if="permissions.canManageActivities"
                                     @click="openActivity(lead)"
                                     class="rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200"
@@ -503,11 +589,11 @@ function convertLead(lead) {
     <div v-if="showLeadForm" class="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4">
         <div class="my-8 w-full max-w-xl rounded-2xl bg-white p-6 shadow-2xl">
             <div class="mb-5 flex items-center justify-between">
-                <h2 class="text-xl font-bold text-slate-900">Register new lead</h2>
+                <h2 class="text-xl font-bold text-slate-900">{{ editingLeadId ? 'Edit lead' : 'Register new lead' }}</h2>
                 <button @click="showLeadForm = false" class="text-2xl text-slate-400">&times;</button>
             </div>
 
-            <form @submit.prevent="createLead" class="space-y-4">
+            <form @submit.prevent="saveLead" class="space-y-4">
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div>
                         <label class="mb-1 block text-sm font-semibold text-slate-700">First name *</label>
@@ -581,7 +667,7 @@ function convertLead(lead) {
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" @click="showLeadForm = false" class="rounded-lg border px-4 py-2 text-sm">Cancel</button>
                     <button :disabled="processing" class="rounded-lg bg-teal-600 px-5 py-2 text-sm font-bold text-white disabled:opacity-50">
-                        {{ processing ? 'Saving...' : 'Create lead' }}
+                        {{ processing ? 'Saving...' : (editingLeadId ? 'Save changes' : 'Create lead') }}
                     </button>
                 </div>
             </form>

@@ -156,6 +156,9 @@ Route::middleware([
     Route::put('/{unit}/crm/leads/{lead}', [CrmLeadController::class, 'update'])
         ->name('crm.leads.update');
 
+    Route::delete('/{unit}/crm/leads/{lead}', [CrmLeadController::class, 'destroy'])
+        ->name('crm.leads.destroy');
+
     Route::patch('/{unit}/crm/leads/{lead}/stage', [CrmLeadController::class, 'updateStage'])
         ->name('crm.leads.stage');
 
