@@ -70,4 +70,14 @@ class Patient extends Model
     {
         return $this->hasMany(CrmLead::class, 'converted_patient_id');
     }
+
+    public function appointments(): HasMany
+    {
+        return $this->hasMany(Appointment::class);
+    }
+
+    public function recallEvents(): HasMany
+    {
+        return $this->hasMany(PatientRecallEvent::class);
+    }
 }

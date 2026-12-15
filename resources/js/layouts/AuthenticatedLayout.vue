@@ -33,6 +33,20 @@ const appointmentsUrl = computed(() => {
     return unitId ? `/clinic/${unitId}/appointments` : null;
 });
 
+const crmUrl = computed(() => {
+    const unitId = workspace.value.unit?.id;
+    return unitId ? `/clinic/${unitId}/crm` : null;
+});
+
+const recallUrl = computed(() => {
+    const unitId = workspace.value.unit?.id;
+    return unitId ? `/clinic/${unitId}/crm/recall` : null;
+});
+
+const canViewCrm = computed(
+    () => workspace.value.can_view_crm === true
+);
+
 const canViewAppointments = computed(
     () => workspace.value.can_view_appointments === true
 );
@@ -111,6 +125,22 @@ function signOut() {
                         Appointments
                     </Link>
 
+                    <Link
+                        v-if="!isPlatformAdmin && canViewCrm && crmUrl"
+                        :href="crmUrl"
+                        class="rounded-lg px-3 py-2 text-sm text-slate-300 transition hover:bg-slate-800 hover:text-white"
+                    >
+                        Patient CRM
+                    </Link>
+
+                    <Link
+                        v-if="!isPlatformAdmin && canViewCrm && recallUrl"
+                        :href="recallUrl"
+                        class="rounded-lg px-3 py-2 text-sm text-slate-300 transition hover:bg-slate-800 hover:text-white"
+                    >
+                        Patient Recall
+                    </Link>
+
                     <div class="mx-2 h-8 border-l border-slate-700"></div>
 
                     <div class="max-w-44">
@@ -165,6 +195,24 @@ function signOut() {
                     class="block rounded-lg px-3 py-3 text-sm text-slate-200 hover:bg-slate-800"
                 >
                     Appointment Management
+                </Link>
+
+                <Link
+                    v-if="!isPlatformAdmin && canViewCrm && crmUrl"
+                    :href="crmUrl"
+                    @click="menuOpen = false"
+                    class="block rounded-lg px-3 py-3 text-sm text-slate-200 hover:bg-slate-800"
+                >
+                    Patient CRM
+                </Link>
+
+                <Link
+                    v-if="!isPlatformAdmin && canViewCrm && recallUrl"
+                    :href="recallUrl"
+                    @click="menuOpen = false"
+                    class="block rounded-lg px-3 py-3 text-sm text-slate-200 hover:bg-slate-800"
+                >
+                    Patient Recall & Outreach
                 </Link>
 
                 <div class="border-t border-slate-800 pt-3">

@@ -72,6 +72,8 @@ class HandleInertiaRequests extends Middleware
             'can_manage_staff' => (bool) $request->attributes->get('canManageStaff', false),
             'can_view_appointments' => $user ? $user->can('appointments.view') : false,
             'can_manage_appointments' => $user ? $user->can('appointments.manage') : false,
+            'can_view_crm' => $user ? $user->can('crm.view') : false,
+            'can_manage_recall' => $user ? $user->can('crm.manage_recall') : false,
         ];
     }
 }

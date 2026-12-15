@@ -23,6 +23,7 @@ class ClinicAuthorizationSeeder extends Seeder
             'crm.assign',
             'crm.manage_tags',
             'crm.manage_activities',
+            'crm.manage_recall',
             'crm.convert',
         ];
 
@@ -42,6 +43,7 @@ class ClinicAuthorizationSeeder extends Seeder
                 'crm.update',
                 'crm.assign',
                 'crm.manage_activities',
+                'crm.manage_recall',
                 'crm.convert',
             ],
 

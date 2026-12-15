@@ -93,4 +93,9 @@ class Unit extends Model
     {
         return $this->hasMany(CrmLeadStageHistory::class);
     }
+
+    public function patientRecallEvents(): HasMany
+    {
+        return $this->hasMany(PatientRecallEvent::class);
+    }
 }

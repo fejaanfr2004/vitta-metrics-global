@@ -13,6 +13,7 @@ use App\Http\Controllers\MedicalRecordController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\AppointmentController;
 use App\Http\Controllers\CrmLeadController;
+use App\Http\Controllers\PatientRecallController;
 Route::get('/', function () {
 
     if (! auth()->check()) {
@@ -106,6 +107,14 @@ Route::middleware([
     // Patient CRM
     Route::get('/{unit}/crm', [CrmLeadController::class, 'index'])
         ->name('crm.index');
+
+    Route::get('/{unit}/crm/recall', [PatientRecallController::class, 'index'])
+        ->name('crm.recall.index');
+
+    Route::post(
+        '/{unit}/crm/recall/{patient}/outreach',
+        [PatientRecallController::class, 'store']
+    )->name('crm.recall.outreach.store');
 
     Route::post('/{unit}/crm/leads', [CrmLeadController::class, 'store'])
         ->name('crm.leads.store');

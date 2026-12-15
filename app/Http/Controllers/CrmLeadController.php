@@ -100,7 +100,7 @@ class CrmLeadController extends Controller
                 ],
             ]);
 
-            $query->whereHas('tags', function ($tagQuery) use ($validatedTag, $activeUnit) {
+            $query->whereHas('tags', function ($tagQuery) use ($validatedTag, $unit) {
                 $tagQuery->where('crm_tags.id', $validatedTag['tag_id'])
                     ->where('crm_tags.unit_id', $unit->id);
             });
