@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Appointment;
+use App\Models\PatientSurveyInvitation;
 use App\Models\Patient;
 use App\Models\Unit;
 use App\Models\User;
@@ -538,6 +539,29 @@ class AppointmentController extends Controller
                 'to_status' => $newStatus,
                 'changed_by' => $request->user()->id,
             ]);
+
+            // Generate one private patient feedback link when the visit
+            // is completed. Actual email/SMS delivery is not enabled.
+            if ($newStatus === 'completed' && $oldStatus !== 'completed') {
+                $existingInvitation = PatientSurveyInvitation::query()
+                    ->where('unit_id', $unit->id)
+                    ->where('appointment_id', $appointment->id)
+                    ->exists();
+
+                if (! $existingInvitation) {
+                    $token = bin2hex(random_bytes(32));
+
+                    PatientSurveyInvitation::create([
+                        'unit_id' => $unit->id,
+                        'appointment_id' => $appointment->id,
+                        'patient_id' => $appointment->patient_id,
+                        'token_hash' => hash('sha256', $token),
+                        'token' => $token,
+                        'status' => 'pending',
+                        'expires_at' => now('UTC')->addDays(30),
+                    ]);
+                }
+            }
         });
 
         return back()->with('success', 'Appointment status updated successfully.');

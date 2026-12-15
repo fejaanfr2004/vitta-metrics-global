@@ -103,4 +103,14 @@ class Unit extends Model
     {
         return $this->hasMany(CrmCampaign::class);
     }
+
+    public function patientSurveyInvitations(): HasMany
+    {
+        return $this->hasMany(PatientSurveyInvitation::class);
+    }
+
+    public function patientSurveyResponses(): HasMany
+    {
+        return $this->hasMany(PatientSurveyResponse::class);
+    }
 }

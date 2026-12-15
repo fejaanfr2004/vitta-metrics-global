@@ -15,6 +15,7 @@ use App\Http\Controllers\AppointmentController;
 use App\Http\Controllers\CrmLeadController;
 use App\Http\Controllers\PatientRecallController;
 use App\Http\Controllers\PatientMarketingController;
+use App\Http\Controllers\PatientSurveyController;
 Route::get('/', function () {
 
     if (! auth()->check()) {
@@ -26,6 +27,13 @@ Route::get('/', function () {
     );
 
 });
+
+// Public patient feedback links. Access is protected by a random, expiring token.
+Route::get('/patient-feedback/{token}', [PatientSurveyController::class, 'show'])
+    ->name('patient-feedback.show');
+
+Route::post('/patient-feedback/{token}', [PatientSurveyController::class, 'submit'])
+    ->name('patient-feedback.submit');
 
 // Platform Administrator routes.
 Route::middleware([
@@ -126,6 +134,11 @@ Route::middleware([
         '/{unit}/crm/marketing/campaigns',
         [PatientMarketingController::class, 'store']
     )->name('crm.marketing.campaigns.store');
+
+    Route::get(
+        '/{unit}/crm/surveys',
+        [PatientSurveyController::class, 'index']
+    )->name('crm.surveys.index');
 
     Route::post('/{unit}/crm/leads', [CrmLeadController::class, 'store'])
         ->name('crm.leads.store');
