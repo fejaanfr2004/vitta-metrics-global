@@ -14,6 +14,7 @@ use App\Http\Controllers\StaffController;
 use App\Http\Controllers\AppointmentController;
 use App\Http\Controllers\CrmLeadController;
 use App\Http\Controllers\PatientRecallController;
+use App\Http\Controllers\PatientMarketingController;
 Route::get('/', function () {
 
     if (! auth()->check()) {
@@ -115,6 +116,16 @@ Route::middleware([
         '/{unit}/crm/recall/{patient}/outreach',
         [PatientRecallController::class, 'store']
     )->name('crm.recall.outreach.store');
+
+    Route::get(
+        '/{unit}/crm/marketing',
+        [PatientMarketingController::class, 'index']
+    )->name('crm.marketing.index');
+
+    Route::post(
+        '/{unit}/crm/marketing/campaigns',
+        [PatientMarketingController::class, 'store']
+    )->name('crm.marketing.campaigns.store');
 
     Route::post('/{unit}/crm/leads', [CrmLeadController::class, 'store'])
         ->name('crm.leads.store');

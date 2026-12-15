@@ -43,6 +43,11 @@ const recallUrl = computed(() => {
     return unitId ? `/clinic/${unitId}/crm/recall` : null;
 });
 
+const marketingUrl = computed(() => {
+    const unitId = workspace.value.unit?.id;
+    return unitId ? `/clinic/${unitId}/crm/marketing` : null;
+});
+
 const canViewCrm = computed(
     () => workspace.value.can_view_crm === true
 );
@@ -141,6 +146,14 @@ function signOut() {
                         Patient Recall
                     </Link>
 
+                    <Link
+                        v-if="!isPlatformAdmin && canViewCrm && marketingUrl"
+                        :href="marketingUrl"
+                        class="rounded-lg px-3 py-2 text-sm text-slate-300 transition hover:bg-slate-800 hover:text-white"
+                    >
+                        Birthday & Campaigns
+                    </Link>
+
                     <div class="mx-2 h-8 border-l border-slate-700"></div>
 
                     <div class="max-w-44">
@@ -213,6 +226,15 @@ function signOut() {
                     class="block rounded-lg px-3 py-3 text-sm text-slate-200 hover:bg-slate-800"
                 >
                     Patient Recall & Outreach
+                </Link>
+
+                <Link
+                    v-if="!isPlatformAdmin && canViewCrm && marketingUrl"
+                    :href="marketingUrl"
+                    @click="menuOpen = false"
+                    class="block rounded-lg px-3 py-3 text-sm text-slate-200 hover:bg-slate-800"
+                >
+                    Birthday Reminders & Campaigns
                 </Link>
 
                 <div class="border-t border-slate-800 pt-3">
