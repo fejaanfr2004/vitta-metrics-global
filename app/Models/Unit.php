@@ -113,4 +113,28 @@ class Unit extends Model
     {
         return $this->hasMany(PatientSurveyResponse::class);
     }
+
+    // Financial categories belonging to this clinic.
+    public function financialCategories(): HasMany
+    {
+        return $this->hasMany(FinancialCategory::class);
+    }
+
+    // Financial income and expense entries belonging to this clinic.
+    public function financialEntries(): HasMany
+    {
+        return $this->hasMany(FinancialEntry::class);
+    }
+
+    // Financial payments recorded by this clinic.
+    public function financialPayments(): HasMany
+    {
+        return $this->hasMany(FinancialPayment::class);
+    }
+
+    // Financial audit events belonging to this clinic.
+    public function financialAuditEvents(): HasMany
+    {
+        return $this->hasMany(FinancialAuditEvent::class);
+    }
 }

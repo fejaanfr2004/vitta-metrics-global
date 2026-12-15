@@ -17,6 +17,10 @@ use App\Http\Controllers\PatientRecallController;
 use App\Http\Controllers\PatientMarketingController;
 use App\Http\Controllers\PatientSurveyController;
 use App\Http\Controllers\MarketingPerformanceController;
+use App\Http\Controllers\FinanceController;
+use App\Http\Controllers\FinanceCategoryController;
+use App\Http\Controllers\FinancialEntryController;
+use App\Http\Controllers\FinancialPaymentController;
 Route::get('/', function () {
 
     if (! auth()->check()) {
@@ -97,6 +101,36 @@ Route::middleware([
 
     Route::post('/{unit}/crm/marketing/performance/revenues', [MarketingPerformanceController::class, 'storeRevenue'])
         ->name('crm.marketing.revenues.store');
+
+    Route::get('/{unit}/finance', [FinanceController::class, 'index'])
+        ->name('finance.index');
+
+    Route::get('/{unit}/finance/entries', [FinancialEntryController::class, 'index'])
+        ->name('finance.entries.index');
+
+    Route::get('/{unit}/finance/entries/create', [FinancialEntryController::class, 'create'])
+        ->name('finance.entries.create');
+
+    Route::post('/{unit}/finance/entries', [FinancialEntryController::class, 'store'])
+        ->name('finance.entries.store');
+
+    Route::get('/{unit}/finance/entries/{entry}', [FinancialPaymentController::class, 'show'])
+        ->name('finance.entries.show');
+
+    Route::post('/{unit}/finance/entries/{entry}/payments', [FinancialPaymentController::class, 'store'])
+        ->name('finance.entries.payments.store');
+
+    Route::get('/{unit}/finance/categories', [FinanceCategoryController::class, 'index'])
+        ->name('finance.categories.index');
+
+    Route::post('/{unit}/finance/categories', [FinanceCategoryController::class, 'store'])
+        ->name('finance.categories.store');
+
+    Route::put('/{unit}/finance/categories/{category}', [FinanceCategoryController::class, 'update'])
+        ->name('finance.categories.update');
+
+    Route::patch('/{unit}/finance/categories/{category}/status', [FinanceCategoryController::class, 'updateStatus'])
+        ->name('finance.categories.status');
 
     Route::get('/{unit}/dashboard', [UnitController::class, 'dashboard'])
         ->name('dashboard');

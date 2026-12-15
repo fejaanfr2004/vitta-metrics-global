@@ -73,6 +73,7 @@ class HandleInertiaRequests extends Middleware
             'can_view_appointments' => $user ? $user->can('appointments.view') : false,
             'can_manage_appointments' => $user ? $user->can('appointments.manage') : false,
             'can_view_crm' => $user ? $user->can('crm.view') : false,
+            'can_view_finance' => $user ? $user->can('finance.view') : false,
             'can_manage_recall' => $user ? $user->can('crm.manage_recall') : false,
             'can_manage_campaigns' => $user ? $user->can('crm.manage_campaigns') : false,
         ];

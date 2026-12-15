@@ -85,6 +85,13 @@ const navItems = computed(() => [
         href: unitId.value ? `/clinic/${unitId.value}/crm/marketing/performance` : null,
         visible: !isPlatformAdmin.value && workspace.value.can_view_crm === true,
     },
+    {
+        label: 'Finance',
+        short: 'FIN',
+        icon: '₹',
+        href: unitId.value ? `/clinic/${unitId.value}/finance` : null,
+        visible: !isPlatformAdmin.value && workspace.value.can_view_finance === true,
+    },
 ]);
 
 const visibleItems = computed(

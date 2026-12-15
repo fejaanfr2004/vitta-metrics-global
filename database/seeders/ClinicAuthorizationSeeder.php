@@ -16,7 +16,7 @@ class ClinicAuthorizationSeeder extends Seeder
         $registrar->setPermissionsTeamId(null);
         $registrar->forgetCachedPermissions();
 
-        $permissions = [
+        $crmPermissions = [
             'crm.view',
             'crm.create',
             'crm.update',
@@ -29,6 +29,17 @@ class ClinicAuthorizationSeeder extends Seeder
             'crm.convert',
             'crm.delete',
         ];
+
+        $financePermissions = [
+            'finance.view',
+            'finance.manage_categories',
+            'finance.create',
+            'finance.update',
+            'finance.record_payments',
+            'finance.view_audit',
+        ];
+
+        $permissions = array_merge($crmPermissions, $financePermissions);
 
         foreach ($permissions as $permissionName) {
             Permission::firstOrCreate([
@@ -75,7 +86,7 @@ class ClinicAuthorizationSeeder extends Seeder
                         continue;
                     }
 
-                    // Add CRM permissions without removing existing permissions.
+                    // Add permissions without removing existing permissions.
                     $role->givePermissionTo($permissionNames);
 
                     $configured++;
@@ -87,7 +98,7 @@ class ClinicAuthorizationSeeder extends Seeder
         }
 
         $this->command->info(
-            "CRM permissions added to {$configured} existing clinic roles."
+            "CRM and finance permissions added to {$configured} existing clinic roles."
         );
     }
 }
