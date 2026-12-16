@@ -23,6 +23,7 @@ use App\Http\Controllers\FinanceCategoryController;
 use App\Http\Controllers\FinancialEntryController;
 use App\Http\Controllers\FinancialPaymentController;
 use App\Http\Controllers\FinancialPositionController;
+use App\Http\Controllers\ProfitAndLossController;
 Route::get('/', function () {
 
     if (! auth()->check()) {
@@ -106,6 +107,9 @@ Route::middleware([
 
     Route::get('/{unit}/finance', [FinanceController::class, 'index'])
         ->name('finance.index');
+
+    Route::get('/{unit}/finance/profit-and-loss', [ProfitAndLossController::class, 'index'])
+        ->name('finance.profit-and-loss.index');
 
     Route::get('/{unit}/finance/cash-flow', [CashFlowController::class, 'index'])
         ->name('finance.cash-flow.index');

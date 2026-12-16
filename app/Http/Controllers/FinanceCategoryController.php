@@ -10,6 +10,27 @@ use Illuminate\Validation\ValidationException;
 
 class FinanceCategoryController extends Controller
 {
+    private function allowedClassifications(string $entryType): array
+    {
+        return match ($entryType) {
+            'income' => [
+                'revenue',
+                'other_income',
+            ],
+            'expense' => [
+                'discount',
+                'variable_cost',
+                'operating_expense',
+                'administrative_expense',
+                'commercial_expense',
+                'depreciation_amortization',
+                'financial_expense',
+                'tax',
+            ],
+            default => [],
+        };
+    }
+
     private function activeUnit(Request $request)
     {
         $unit = $request->attributes->get('activeUnit');
@@ -65,6 +86,11 @@ class FinanceCategoryController extends Controller
                 'required',
                 Rule::in(['income', 'expense']),
             ],
+            'dre_classification' => [
+                'nullable',
+                'string',
+                Rule::in($this->allowedClassifications($request->input('entry_type', ''))),
+            ],
             'description' => [
                 'nullable',
                 'string',
@@ -99,6 +125,7 @@ class FinanceCategoryController extends Controller
             'parent_id' => $validated['parent_id'] ?? null,
             'name' => trim($validated['name']),
             'entry_type' => $validated['entry_type'],
+            'dre_classification' => $validated['dre_classification'] ?? null,
             'description' => $validated['description'] ?? null,
             'is_active' => true,
         ]);
@@ -125,6 +152,11 @@ class FinanceCategoryController extends Controller
             'entry_type' => [
                 'required',
                 Rule::in(['income', 'expense']),
+            ],
+            'dre_classification' => [
+                'nullable',
+                'string',
+                Rule::in($this->allowedClassifications($request->input('entry_type', ''))),
             ],
             'description' => [
                 'nullable',
@@ -176,6 +208,7 @@ class FinanceCategoryController extends Controller
             'parent_id' => $validated['parent_id'] ?? null,
             'name' => trim($validated['name']),
             'entry_type' => $validated['entry_type'],
+            'dre_classification' => $validated['dre_classification'] ?? null,
             'description' => $validated['description'] ?? null,
         ]);
 

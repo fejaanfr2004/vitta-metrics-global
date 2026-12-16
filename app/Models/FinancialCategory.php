@@ -13,6 +13,7 @@ class FinancialCategory extends Model
         'parent_id',
         'name',
         'entry_type',
+        'dre_classification',
         'description',
         'is_active',
     ];

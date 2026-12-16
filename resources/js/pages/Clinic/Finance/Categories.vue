@@ -1,6 +1,6 @@
 <script setup>
 import { Head, Link, router, usePage } from '@inertiajs/vue3';
-import { computed, reactive, ref } from 'vue';
+import { computed, reactive, ref, watch } from 'vue';
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout.vue';
 
 defineOptions({ layout: AuthenticatedLayout });
@@ -19,11 +19,62 @@ const processing = ref(false);
 const form = reactive({
     name: '',
     entry_type: 'income',
+    dre_classification: '',
     parent_id: '',
     description: '',
 });
 
 const errors = computed(() => page.props.errors ?? {});
+
+const classificationOptions = {
+    income: [
+        { value: 'revenue', label: 'Gross revenue' },
+        { value: 'other_income', label: 'Other income' },
+    ],
+    expense: [
+        { value: 'discount', label: 'Discounts' },
+        { value: 'variable_cost', label: 'Variable costs' },
+        { value: 'operating_expense', label: 'Operating expenses' },
+        { value: 'administrative_expense', label: 'Administrative expenses' },
+        { value: 'commercial_expense', label: 'Commercial expenses' },
+        { value: 'depreciation_amortization', label: 'Depreciation and amortization' },
+        { value: 'financial_expense', label: 'Financial expenses' },
+        { value: 'tax', label: 'Taxes' },
+    ],
+};
+
+const availableClassifications = computed(() =>
+    classificationOptions[form.entry_type] ?? []
+);
+
+const classificationLabels = Object.fromEntries(
+    Object.values(classificationOptions)
+        .flat()
+        .map(option => [option.value, option.label])
+);
+
+function classificationLabel(category, parent = null) {
+    const classification =
+        category.dre_classification || parent?.dre_classification || null;
+
+    if (!classification) return 'Unclassified';
+
+    const label = classificationLabels[classification] ?? classification;
+
+    return category.dre_classification
+        ? label
+        : `${label} (inherited)`;
+}
+
+watch(() => form.entry_type, (newType) => {
+    const allowed = classificationOptions[newType] ?? [];
+
+    if (!allowed.some(option => option.value === form.dre_classification)) {
+        form.dre_classification = '';
+    }
+
+    form.parent_id = '';
+});
 
 const parentOptions = computed(() => {
     return props.categories.filter(category =>
@@ -46,6 +97,7 @@ function resetForm() {
     Object.assign(form, {
         name: '',
         entry_type: 'income',
+        dre_classification: '',
         parent_id: '',
         description: '',
     });
@@ -63,6 +115,7 @@ function openEdit(category) {
     Object.assign(form, {
         name: category.name,
         entry_type: category.entry_type,
+        dre_classification: category.dre_classification ?? '',
         parent_id: category.parent_id ? String(category.parent_id) : '',
         description: category.description ?? '',
     });
@@ -77,6 +130,7 @@ function saveCategory() {
 
     const payload = {
         ...form,
+        dre_classification: form.dre_classification || null,
         parent_id: form.parent_id || null,
         description: form.description || null,
     };
@@ -256,6 +310,32 @@ function categoryCount(list) {
 
                     <div>
                         <label class="mb-2 block text-sm font-medium text-slate-300">
+                            DRE classification
+                        </label>
+                        <select
+                            v-model="form.dre_classification"
+                            class="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none focus:border-cyan-400"
+                        >
+                            <option value="">Unclassified</option>
+                            <option
+                                v-for="option in availableClassifications"
+                                :key="option.value"
+                                :value="option.value"
+                            >
+                                {{ option.label }}
+                            </option>
+                        </select>
+                        <p class="mt-1 text-xs text-slate-500">
+                            Choose how this category is included in the profit and loss statement.
+                            Subcategories can inherit the parent classification.
+                        </p>
+                        <p v-if="errors.dre_classification" class="mt-1 text-xs text-rose-400">
+                            {{ errors.dre_classification }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <label class="mb-2 block text-sm font-medium text-slate-300">
                             Description
                         </label>
                         <input
@@ -333,6 +413,9 @@ function categoryCount(list) {
                                 <p v-if="category.description" class="mt-1 text-xs text-slate-400">
                                     {{ category.description }}
                                 </p>
+                                <span class="mt-2 inline-flex rounded-full border border-cyan-500/20 bg-cyan-500/10 px-2 py-1 text-[10px] font-medium text-cyan-300">
+                                    DRE: {{ classificationLabel(category) }}
+                                </span>
                                 <p class="mt-1 text-xs text-slate-500">
                                     {{ category.entries_count }} financial entries
                                 </p>
@@ -379,6 +462,9 @@ function categoryCount(list) {
                                             {{ child.is_active ? 'Active' : 'Inactive' }}
                                         </span>
                                     </div>
+                                    <span class="mt-2 inline-flex rounded-full border border-cyan-500/20 bg-cyan-500/10 px-2 py-1 text-[10px] font-medium text-cyan-300">
+                                        DRE: {{ classificationLabel(child, category) }}
+                                    </span>
                                     <p class="mt-1 text-xs text-slate-500">
                                         {{ child.entries_count }} financial entries
                                     </p>
@@ -447,6 +533,9 @@ function categoryCount(list) {
                                 <p v-if="category.description" class="mt-1 text-xs text-slate-400">
                                     {{ category.description }}
                                 </p>
+                                <span class="mt-2 inline-flex rounded-full border border-cyan-500/20 bg-cyan-500/10 px-2 py-1 text-[10px] font-medium text-cyan-300">
+                                    DRE: {{ classificationLabel(category) }}
+                                </span>
                                 <p class="mt-1 text-xs text-slate-500">
                                     {{ category.entries_count }} financial entries
                                 </p>
@@ -493,6 +582,9 @@ function categoryCount(list) {
                                             {{ child.is_active ? 'Active' : 'Inactive' }}
                                         </span>
                                     </div>
+                                    <span class="mt-2 inline-flex rounded-full border border-cyan-500/20 bg-cyan-500/10 px-2 py-1 text-[10px] font-medium text-cyan-300">
+                                        DRE: {{ classificationLabel(child, category) }}
+                                    </span>
                                     <p class="mt-1 text-xs text-slate-500">
                                         {{ child.entries_count }} financial entries
                                     </p>
