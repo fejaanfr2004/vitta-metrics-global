@@ -109,6 +109,12 @@ function metrics(summary) {
                         Transactions
                     </a>
                     <a
+                        :href="`/clinic/${unit.id}/finance/receivables-payables`"
+                        class="rounded-xl border border-slate-700 px-4 py-3 text-sm font-semibold text-slate-200 transition hover:border-cyan-500 hover:bg-slate-800"
+                    >
+                        Receivables / Payables
+                    </a>
+                    <a
                         v-if="canCreateEntry"
                         :href="`/clinic/${unit.id}/finance/entries/create`"
                         class="rounded-xl bg-cyan-500 px-4 py-3 text-sm font-semibold text-slate-950 transition hover:bg-cyan-400"

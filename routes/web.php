@@ -21,6 +21,7 @@ use App\Http\Controllers\FinanceController;
 use App\Http\Controllers\FinanceCategoryController;
 use App\Http\Controllers\FinancialEntryController;
 use App\Http\Controllers\FinancialPaymentController;
+use App\Http\Controllers\FinancialPositionController;
 Route::get('/', function () {
 
     if (! auth()->check()) {
@@ -107,6 +108,9 @@ Route::middleware([
 
     Route::get('/{unit}/finance/entries', [FinancialEntryController::class, 'index'])
         ->name('finance.entries.index');
+
+    Route::get('/{unit}/finance/receivables-payables', [FinancialPositionController::class, 'index'])
+        ->name('finance.receivables-payables.index');
 
     Route::get('/{unit}/finance/entries/create', [FinancialEntryController::class, 'create'])
         ->name('finance.entries.create');
