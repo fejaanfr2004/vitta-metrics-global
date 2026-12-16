@@ -18,6 +18,7 @@ use App\Http\Controllers\PatientMarketingController;
 use App\Http\Controllers\PatientSurveyController;
 use App\Http\Controllers\MarketingPerformanceController;
 use App\Http\Controllers\FinanceController;
+use App\Http\Controllers\CashFlowController;
 use App\Http\Controllers\FinanceCategoryController;
 use App\Http\Controllers\FinancialEntryController;
 use App\Http\Controllers\FinancialPaymentController;
@@ -105,6 +106,9 @@ Route::middleware([
 
     Route::get('/{unit}/finance', [FinanceController::class, 'index'])
         ->name('finance.index');
+
+    Route::get('/{unit}/finance/cash-flow', [CashFlowController::class, 'index'])
+        ->name('finance.cash-flow.index');
 
     Route::get('/{unit}/finance/entries', [FinancialEntryController::class, 'index'])
         ->name('finance.entries.index');

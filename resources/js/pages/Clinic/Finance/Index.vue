@@ -109,6 +109,12 @@ function metrics(summary) {
                         Transactions
                     </a>
                     <a
+                        :href="`/clinic/${unit.id}/finance/cash-flow`"
+                        class="rounded-xl border border-slate-700 px-4 py-3 text-sm font-semibold text-slate-200 transition hover:border-cyan-500 hover:bg-slate-800"
+                    >
+                        Cash Flow
+                    </a>
+                    <a
                         :href="`/clinic/${unit.id}/finance/receivables-payables`"
                         class="rounded-xl border border-slate-700 px-4 py-3 text-sm font-semibold text-slate-200 transition hover:border-cyan-500 hover:bg-slate-800"
                     >
