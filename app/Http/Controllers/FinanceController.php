@@ -146,6 +146,7 @@ class FinanceController extends Controller
             'canManageCategories' => $request->user()->can('finance.manage_categories'),
             'canRecordPayments' => $request->user()->can('finance.record_payments'),
             'canViewAudit' => $request->user()->can('finance.view_audit'),
+            'canManageBankAccounts' => $request->user()->can('finance.manage_bank_accounts'),
         ]);
     }
 }

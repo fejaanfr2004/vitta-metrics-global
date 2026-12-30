@@ -143,4 +143,16 @@ class Unit extends Model
     {
         return $this->hasMany(DailyCashClosing::class);
     }
+
+    // Bank accounts belonging to this clinic.
+    public function bankAccounts(): HasMany
+    {
+        return $this->hasMany(BankAccount::class);
+    }
+
+    // Bank account audit events belonging to this clinic.
+    public function bankAccountAuditEvents(): HasMany
+    {
+        return $this->hasMany(BankAccountAuditEvent::class);
+    }
 }

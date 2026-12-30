@@ -11,6 +11,7 @@ defineProps({
     canManageCategories: { type: Boolean, default: false },
     canRecordPayments: { type: Boolean, default: false },
     canViewAudit: { type: Boolean, default: false },
+    canManageBankAccounts: { type: Boolean, default: false },
 });
 
 function money(amount, currency) {
@@ -119,6 +120,13 @@ function metrics(summary) {
                         class="rounded-xl border border-slate-700 px-4 py-3 text-sm font-semibold text-slate-200 transition hover:border-cyan-500 hover:bg-slate-800"
                     >
                         Cash Flow Statement (DFC)
+                    </a>
+                    <a
+                        v-if="canManageBankAccounts"
+                        :href="`/clinic/${unit.id}/finance/bank-accounts`"
+                        class="rounded-xl border border-cyan-700/60 px-4 py-3 text-sm font-semibold text-cyan-200 transition hover:border-cyan-500 hover:bg-slate-800"
+                    >
+                        Bank Accounts
                     </a>
                     <a
                         :href="`/clinic/${unit.id}/finance/daily-cash-closing`"

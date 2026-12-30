@@ -26,6 +26,7 @@ use App\Http\Controllers\FinancialPaymentController;
 use App\Http\Controllers\FinancialPositionController;
 use App\Http\Controllers\ProfitAndLossController;
 use App\Http\Controllers\DailyCashClosingController;
+use App\Http\Controllers\BankAccountController;
 Route::get('/', function () {
 
     if (! auth()->check()) {
@@ -124,6 +125,18 @@ Route::middleware([
 
     Route::post('/{unit}/finance/daily-cash-closing', [DailyCashClosingController::class, 'store'])
         ->name('finance.daily-cash-closing.store');
+
+    Route::get('/{unit}/finance/bank-accounts', [BankAccountController::class, 'index'])
+        ->name('finance.bank-accounts.index');
+
+    Route::post('/{unit}/finance/bank-accounts', [BankAccountController::class, 'store'])
+        ->name('finance.bank-accounts.store');
+
+    Route::put('/{unit}/finance/bank-accounts/{account}', [BankAccountController::class, 'update'])
+        ->name('finance.bank-accounts.update');
+
+    Route::patch('/{unit}/finance/bank-accounts/{account}/status', [BankAccountController::class, 'updateStatus'])
+        ->name('finance.bank-accounts.status');
 
     Route::get('/{unit}/finance/entries', [FinancialEntryController::class, 'index'])
         ->name('finance.entries.index');
