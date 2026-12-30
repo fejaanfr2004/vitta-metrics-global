@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class FinancialPayment extends Model
 {
@@ -35,6 +36,14 @@ class FinancialPayment extends Model
     public function financialEntry(): BelongsTo
     {
         return $this->belongsTo(FinancialEntry::class);
+    }
+
+    public function statementTransactions(): HasMany
+    {
+        return $this->hasMany(
+            BankStatementTransaction::class,
+            'matched_payment_id'
+        );
     }
 
     public function recorder(): BelongsTo

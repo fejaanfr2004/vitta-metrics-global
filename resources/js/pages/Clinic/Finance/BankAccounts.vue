@@ -468,10 +468,14 @@ function accountTypeLabel(type) {
                         </div>
                     </div>
 
-                    <div
-                        v-if="canManageBankAccounts"
-                        class="mt-5 flex flex-wrap gap-2 border-t border-slate-800 pt-4"
-                    >
+                    <div class="mt-5 flex flex-wrap gap-2 border-t border-slate-800 pt-4">
+                        <Link
+                            :href="`/clinic/${unit.id}/finance/bank-accounts/${account.id}/statements`"
+                            class="rounded-lg border border-cyan-500/40 px-3 py-2 text-xs font-semibold text-cyan-300 transition hover:bg-cyan-500/10"
+                        >
+                            View statements
+                        </Link>
+                        <template v-if="canManageBankAccounts">
                         <button
                             type="button"
                             @click="openEdit(account)"
@@ -486,6 +490,7 @@ function accountTypeLabel(type) {
                         >
                             Deactivate
                         </button>
+                        </template>
                     </div>
                 </article>
             </div>

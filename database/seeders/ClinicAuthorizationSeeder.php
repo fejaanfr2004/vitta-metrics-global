@@ -39,6 +39,8 @@ class ClinicAuthorizationSeeder extends Seeder
             'finance.view_audit',
             'finance.close_cash',
             'finance.manage_bank_accounts',
+            'finance.import_bank_statements',
+    'finance.reconcile_bank_statements',
         ];
 
         $permissions = array_merge($crmPermissions, $financePermissions);

@@ -58,4 +58,14 @@ class BankAccount extends Model
     {
         return $this->hasMany(BankAccountAuditEvent::class);
     }
+
+    public function statementImports(): HasMany
+    {
+        return $this->hasMany(BankStatementImport::class);
+    }
+
+    public function statementTransactions(): HasMany
+    {
+        return $this->hasMany(BankStatementTransaction::class);
+    }
 }

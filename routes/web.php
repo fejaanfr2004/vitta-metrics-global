@@ -27,6 +27,7 @@ use App\Http\Controllers\FinancialPositionController;
 use App\Http\Controllers\ProfitAndLossController;
 use App\Http\Controllers\DailyCashClosingController;
 use App\Http\Controllers\BankAccountController;
+use App\Http\Controllers\BankStatementController;
 Route::get('/', function () {
 
     if (! auth()->check()) {
@@ -137,6 +138,18 @@ Route::middleware([
 
     Route::patch('/{unit}/finance/bank-accounts/{account}/status', [BankAccountController::class, 'updateStatus'])
         ->name('finance.bank-accounts.status');
+
+    Route::get('/{unit}/finance/bank-accounts/{account}/statements', [BankStatementController::class, 'index'])
+        ->name('finance.bank-statements.index');
+
+    Route::post('/{unit}/finance/bank-accounts/{account}/statements', [BankStatementController::class, 'store'])
+        ->name('finance.bank-statements.store');
+
+    Route::post('/{unit}/finance/bank-accounts/{account}/statements/{transaction}/match', [BankStatementController::class, 'confirmMatch'])
+        ->name('finance.bank-statements.match');
+
+    Route::delete('/{unit}/finance/bank-accounts/{account}/statements/{transaction}/match', [BankStatementController::class, 'undoMatch'])
+        ->name('finance.bank-statements.unmatch');
 
     Route::get('/{unit}/finance/entries', [FinancialEntryController::class, 'index'])
         ->name('finance.entries.index');
