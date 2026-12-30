@@ -25,6 +25,7 @@ use App\Http\Controllers\FinancialEntryController;
 use App\Http\Controllers\FinancialPaymentController;
 use App\Http\Controllers\FinancialPositionController;
 use App\Http\Controllers\ProfitAndLossController;
+use App\Http\Controllers\DailyCashClosingController;
 Route::get('/', function () {
 
     if (! auth()->check()) {
@@ -117,6 +118,12 @@ Route::middleware([
 
     Route::get('/{unit}/finance/cash-flow-statement', [CashFlowStatementController::class, 'index'])
         ->name('finance.cash-flow-statement.index');
+
+    Route::get('/{unit}/finance/daily-cash-closing', [DailyCashClosingController::class, 'index'])
+        ->name('finance.daily-cash-closing.index');
+
+    Route::post('/{unit}/finance/daily-cash-closing', [DailyCashClosingController::class, 'store'])
+        ->name('finance.daily-cash-closing.store');
 
     Route::get('/{unit}/finance/entries', [FinancialEntryController::class, 'index'])
         ->name('finance.entries.index');

@@ -137,4 +137,10 @@ class Unit extends Model
     {
         return $this->hasMany(FinancialAuditEvent::class);
     }
+
+    // Daily physical cash closings belonging to this clinic.
+    public function dailyCashClosings(): HasMany
+    {
+        return $this->hasMany(DailyCashClosing::class);
+    }
 }
