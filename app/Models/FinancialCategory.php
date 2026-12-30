@@ -14,6 +14,7 @@ class FinancialCategory extends Model
         'name',
         'entry_type',
         'dre_classification',
+        'dfc_classification',
         'description',
         'is_active',
     ];

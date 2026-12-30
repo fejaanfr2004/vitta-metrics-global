@@ -115,6 +115,12 @@ function metrics(summary) {
                         Cash Flow
                     </a>
                     <a
+                        :href="`/clinic/${unit.id}/finance/cash-flow-statement`"
+                        class="rounded-xl border border-slate-700 px-4 py-3 text-sm font-semibold text-slate-200 transition hover:border-cyan-500 hover:bg-slate-800"
+                    >
+                        Cash Flow Statement (DFC)
+                    </a>
+                    <a
                         :href="`/clinic/${unit.id}/finance/profit-and-loss`"
                         class="rounded-xl border border-slate-700 px-4 py-3 text-sm font-semibold text-slate-200 transition hover:border-cyan-500 hover:bg-slate-800"
                     >

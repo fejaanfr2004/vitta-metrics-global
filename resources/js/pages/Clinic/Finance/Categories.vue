@@ -20,6 +20,7 @@ const form = reactive({
     name: '',
     entry_type: 'income',
     dre_classification: '',
+    dfc_classification: '',
     parent_id: '',
     description: '',
 });
@@ -46,6 +47,12 @@ const classificationOptions = {
 const availableClassifications = computed(() =>
     classificationOptions[form.entry_type] ?? []
 );
+
+const dfcOptions = [
+    { value: 'operating', label: 'Operating activities' },
+    { value: 'investing', label: 'Investing activities' },
+    { value: 'financing', label: 'Financing activities' },
+];
 
 const classificationLabels = Object.fromEntries(
     Object.values(classificationOptions)
@@ -98,6 +105,7 @@ function resetForm() {
         name: '',
         entry_type: 'income',
         dre_classification: '',
+        dfc_classification: '',
         parent_id: '',
         description: '',
     });
@@ -116,6 +124,7 @@ function openEdit(category) {
         name: category.name,
         entry_type: category.entry_type,
         dre_classification: category.dre_classification ?? '',
+        dfc_classification: category.dfc_classification ?? '',
         parent_id: category.parent_id ? String(category.parent_id) : '',
         description: category.description ?? '',
     });
@@ -131,6 +140,7 @@ function saveCategory() {
     const payload = {
         ...form,
         dre_classification: form.dre_classification || null,
+        dfc_classification: form.dfc_classification || null,
         parent_id: form.parent_id || null,
         description: form.description || null,
     };
@@ -331,6 +341,32 @@ function categoryCount(list) {
                         </p>
                         <p v-if="errors.dre_classification" class="mt-1 text-xs text-rose-400">
                             {{ errors.dre_classification }}
+                        </p>
+                    </div>
+
+                    <div>
+                        <label class="mb-2 block text-sm font-medium text-slate-300">
+                            DFC classification
+                        </label>
+                        <select
+                            v-model="form.dfc_classification"
+                            class="w-full rounded-xl border border-slate-700 bg-slate-950 px-4 py-3 text-sm text-white outline-none focus:border-cyan-400"
+                        >
+                            <option value="">Unclassified</option>
+                            <option
+                                v-for="option in dfcOptions"
+                                :key="option.value"
+                                :value="option.value"
+                            >
+                                {{ option.label }}
+                            </option>
+                        </select>
+                        <p class="mt-1 text-xs text-slate-500">
+                            Choose the cash flow statement activity for this category.
+                            Subcategories can inherit the parent classification.
+                        </p>
+                        <p v-if="errors.dfc_classification" class="mt-1 text-xs text-rose-400">
+                            {{ errors.dfc_classification }}
                         </p>
                     </div>
 

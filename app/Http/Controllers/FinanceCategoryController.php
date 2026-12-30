@@ -91,6 +91,11 @@ class FinanceCategoryController extends Controller
                 'string',
                 Rule::in($this->allowedClassifications($request->input('entry_type', ''))),
             ],
+            'dfc_classification' => [
+                'nullable',
+                'string',
+                Rule::in(['operating', 'investing', 'financing']),
+            ],
             'description' => [
                 'nullable',
                 'string',
@@ -126,6 +131,7 @@ class FinanceCategoryController extends Controller
             'name' => trim($validated['name']),
             'entry_type' => $validated['entry_type'],
             'dre_classification' => $validated['dre_classification'] ?? null,
+            'dfc_classification' => $validated['dfc_classification'] ?? null,
             'description' => $validated['description'] ?? null,
             'is_active' => true,
         ]);
@@ -157,6 +163,11 @@ class FinanceCategoryController extends Controller
                 'nullable',
                 'string',
                 Rule::in($this->allowedClassifications($request->input('entry_type', ''))),
+            ],
+            'dfc_classification' => [
+                'nullable',
+                'string',
+                Rule::in(['operating', 'investing', 'financing']),
             ],
             'description' => [
                 'nullable',
@@ -209,6 +220,7 @@ class FinanceCategoryController extends Controller
             'name' => trim($validated['name']),
             'entry_type' => $validated['entry_type'],
             'dre_classification' => $validated['dre_classification'] ?? null,
+            'dfc_classification' => $validated['dfc_classification'] ?? null,
             'description' => $validated['description'] ?? null,
         ]);
 
