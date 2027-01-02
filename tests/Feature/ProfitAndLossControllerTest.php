@@ -97,7 +97,7 @@ class ProfitAndLossControllerTest extends TestCase
         }
 
         $this->actingAs($this->administrator)
-            ->get($this->reportUrl())
+            ->get($this->reportUrl() . '?from=2026-12-01&to=2026-12-31')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Clinic/Finance/ProfitAndLoss')
@@ -161,7 +161,7 @@ class ProfitAndLossControllerTest extends TestCase
         );
 
         $this->actingAs($this->administrator)
-            ->get($this->reportUrl())
+            ->get($this->reportUrl() . '?from=2026-12-01&to=2026-12-31')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('reports.0.lines.0.amount', '800.00')
@@ -203,7 +203,7 @@ class ProfitAndLossControllerTest extends TestCase
         );
 
         $this->actingAs($this->administrator)
-            ->get($this->reportUrl())
+            ->get($this->reportUrl() . '?from=2026-12-01&to=2026-12-31')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('reports.0.lines.0.amount', '0.00')
@@ -321,7 +321,7 @@ class ProfitAndLossControllerTest extends TestCase
         );
 
         $this->actingAs($viewer)
-            ->get($this->reportUrl())
+            ->get($this->reportUrl() . '?from=2026-12-01&to=2026-12-31')
             ->assertForbidden();
     }
 
