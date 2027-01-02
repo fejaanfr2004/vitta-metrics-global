@@ -169,6 +169,9 @@ Route::middleware([
     Route::post('/{unit}/finance/entries/{entry}/payments', [FinancialPaymentController::class, 'store'])
         ->name('finance.entries.payments.store');
 
+    Route::put('/{unit}/finance/entries/{entry}/payments/{payment}', [FinancialPaymentController::class, 'update'])
+        ->name('finance.entries.payments.update');
+
     Route::get('/{unit}/finance/categories', [FinanceCategoryController::class, 'index'])
         ->name('finance.categories.index');
 

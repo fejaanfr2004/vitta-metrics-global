@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\FinancialEntry;
+use App\Models\FinancialPayment;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
@@ -35,6 +36,7 @@ class FinancialPaymentController extends Controller
                 'creator:id,name',
                 'payments' => fn ($query) => $query
                     ->with('recorder:id,name')
+                    ->withCount('statementTransactions')
                     ->orderByDesc('paid_on')
                     ->orderByDesc('id'),
             ])
@@ -76,9 +78,11 @@ class FinancialPaymentController extends Controller
                 'reference' => $payment->reference,
                 'notes' => $payment->notes,
                 'recorder' => $payment->recorder?->name,
+                'is_reconciled' => $payment->statement_transactions_count > 0,
             ])->values(),
             'canRecordPayments' => $request->user()->can('finance.record_payments')
                 && $outstandingCents > 0,
+            'canEditPayments' => $request->user()->can('finance.record_payments'),
         ]);
     }
 
@@ -209,4 +213,86 @@ class FinancialPaymentController extends Controller
             ])
             ->with('success', 'Payment recorded successfully.');
     }
+
+
+    public function update(Request $request, int $unit, int $entry, int $payment)
+    {
+        $activeUnit = $this->activeUnit($request);
+
+        abort_unless((int) $activeUnit->id === $unit, 404);
+        abort_unless($request->user()->can('finance.record_payments'), 403);
+
+        $validated = $request->validate([
+            'paid_on' => ['required', 'date'],
+            'payment_method' => [
+                'nullable',
+                Rule::in(['cash', 'card', 'bank_transfer', 'cheque', 'other']),
+            ],
+            'reference' => ['nullable', 'string', 'max:100'],
+            'notes' => ['nullable', 'string', 'max:5000'],
+        ]);
+
+        DB::transaction(function () use (
+            $validated,
+            $activeUnit,
+            $request,
+            $entry,
+            $payment
+        ) {
+            $financialEntry = FinancialEntry::query()
+                ->where('unit_id', $activeUnit->id)
+                ->whereKey($entry)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            $financialPayment = FinancialPayment::query()
+                ->where('unit_id', $activeUnit->id)
+                ->where('financial_entry_id', $financialEntry->id)
+                ->whereKey($payment)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if ($financialPayment->statementTransactions()->exists()) {
+                throw ValidationException::withMessages([
+                    'payment' => 'This payment is linked to a bank statement and cannot be edited until it is unmatched.',
+                ]);
+            }
+
+            $financialPayment->fill([
+                'paid_on' => $validated['paid_on'],
+                'payment_method' => $validated['payment_method'] ?? null,
+                'reference' => isset($validated['reference'])
+                    ? trim($validated['reference'])
+                    : null,
+                'notes' => $validated['notes'] ?? null,
+            ]);
+
+            $changedFields = array_keys($financialPayment->getDirty());
+
+            if (empty($changedFields)) {
+                return;
+            }
+
+            $financialPayment->save();
+
+            $financialEntry->auditEvents()->create([
+                'unit_id' => $activeUnit->id,
+                'recorded_by' => $request->user()->id,
+                'action' => 'payment_updated',
+                'changed_fields' => [
+                    'payment_id' => $financialPayment->id,
+                    'fields' => $changedFields,
+                ],
+                'occurred_at' => now(),
+            ]);
+        });
+
+        return redirect()
+            ->route('clinic.finance.entries.show', [
+                'unit' => $activeUnit->id,
+                'entry' => $entry,
+            ])
+            ->with('success', 'Payment details updated successfully.');
+    }
+
 }

@@ -1,7 +1,7 @@
 <script setup>
 import AuthenticatedLayout from '@/layouts/AuthenticatedLayout.vue'
 import { Head, Link, useForm } from '@inertiajs/vue3'
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 
 const props = defineProps({
     unit: {
@@ -17,6 +17,10 @@ const props = defineProps({
         default: () => [],
     },
     canRecordPayments: {
+        type: Boolean,
+        default: false,
+    },
+    canEditPayments: {
         type: Boolean,
         default: false,
     },
@@ -41,6 +45,42 @@ const paymentUrl = computed(
 const indexUrl = computed(
     () => `/clinic/${props.unit.id}/finance/entries`
 )
+
+const editingPayment = ref(null)
+
+const editForm = useForm({
+    paid_on: '',
+    payment_method: 'cash',
+    reference: '',
+    notes: '',
+})
+
+const startEditingPayment = (payment) => {
+    if (payment.is_reconciled) return
+
+    editingPayment.value = payment.id
+    editForm.clearErrors()
+    editForm.paid_on = payment.paid_on || ''
+    editForm.payment_method = payment.payment_method || 'cash'
+    editForm.reference = payment.reference || ''
+    editForm.notes = payment.notes || ''
+}
+
+const cancelEditingPayment = () => {
+    editingPayment.value = null
+    editForm.reset()
+    editForm.clearErrors()
+}
+
+const submitPaymentUpdate = (payment) => {
+    editForm.put(
+        `${paymentUrl.value}/${payment.id}`,
+        {
+            preserveScroll: true,
+            onSuccess: () => cancelEditingPayment(),
+        }
+    )
+}
 
 const formatMoney = (amount) => {
     const value = Number(amount || 0)
@@ -233,6 +273,120 @@ const submitPayment = () => {
                                 <p v-if="payment.notes" class="mt-2 whitespace-pre-wrap text-sm text-slate-300">
                                     {{ payment.notes }}
                                 </p>
+
+                                <div class="mt-4 flex flex-wrap items-center gap-3">
+                                    <button
+                                        v-if="canEditPayments && !payment.is_reconciled && editingPayment !== payment.id"
+                                        type="button"
+                                        @click="startEditingPayment(payment)"
+                                        class="rounded-lg border border-amber-400/40 px-3 py-2 text-xs font-semibold text-amber-300 hover:bg-amber-400/10"
+                                    >
+                                        Edit payment details
+                                    </button>
+
+                                    <span
+                                        v-if="payment.is_reconciled"
+                                        class="text-xs text-emerald-400"
+                                    >
+                                        Reconciled — editing locked
+                                    </span>
+                                </div>
+
+                                <form
+                                    v-if="editingPayment === payment.id"
+                                    class="mt-4 space-y-3 rounded-xl border border-amber-400/30 bg-slate-900 p-4"
+                                    @submit.prevent="submitPaymentUpdate(payment)"
+                                >
+                                    <div>
+                                        <label class="mb-1 block text-xs font-medium text-slate-300">
+                                            Payment amount (unchangeable)
+                                        </label>
+                                        <input
+                                            :value="formatMoney(payment.amount)"
+                                            type="text"
+                                            disabled
+                                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-slate-400"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label class="mb-1 block text-xs font-medium text-slate-300">Payment date</label>
+                                        <input
+                                            v-model="editForm.paid_on"
+                                            type="date"
+                                            required
+                                            :max="today"
+                                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                                        />
+                                        <p v-if="editForm.errors.paid_on" class="text-xs text-rose-400">
+                                            {{ editForm.errors.paid_on }}
+                                        </p>
+                                    </div>
+
+                                    <div>
+                                        <label class="mb-1 block text-xs font-medium text-slate-300">Payment method</label>
+                                        <select
+                                            v-model="editForm.payment_method"
+                                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                                        >
+                                            <option value="cash">Cash</option>
+                                            <option value="card">Card</option>
+                                            <option value="bank_transfer">Bank transfer</option>
+                                            <option value="cheque">Cheque</option>
+                                            <option value="other">Other</option>
+                                        </select>
+                                        <p v-if="editForm.errors.payment_method" class="text-xs text-rose-400">
+                                            {{ editForm.errors.payment_method }}
+                                        </p>
+                                    </div>
+
+                                    <div>
+                                        <label class="mb-1 block text-xs font-medium text-slate-300">Payment reference</label>
+                                        <input
+                                            v-model="editForm.reference"
+                                            type="text"
+                                            maxlength="100"
+                                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                                        />
+                                        <p v-if="editForm.errors.reference" class="text-xs text-rose-400">
+                                            {{ editForm.errors.reference }}
+                                        </p>
+                                    </div>
+
+                                    <div>
+                                        <label class="mb-1 block text-xs font-medium text-slate-300">Notes</label>
+                                        <textarea
+                                            v-model="editForm.notes"
+                                            rows="2"
+                                            maxlength="5000"
+                                            class="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-white"
+                                        />
+                                        <p v-if="editForm.errors.notes" class="text-xs text-rose-400">
+                                            {{ editForm.errors.notes }}
+                                        </p>
+                                    </div>
+
+                                    <p v-if="editForm.errors.payment" class="text-sm text-rose-400">
+                                        {{ editForm.errors.payment }}
+                                    </p>
+
+                                    <div class="flex flex-wrap gap-2">
+                                        <button
+                                            type="submit"
+                                            :disabled="editForm.processing"
+                                            class="rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-50"
+                                        >
+                                            {{ editForm.processing ? 'Saving...' : 'Save changes' }}
+                                        </button>
+                                        <button
+                                            type="button"
+                                            @click="cancelEditingPayment"
+                                            class="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300"
+                                        >
+                                            Cancel
+                                        </button>
+                                    </div>
+                                </form>
                             </article>
                         </div>
 

@@ -4,6 +4,10 @@ namespace Tests\Feature;
 
 use App\Models\FinancialCategory;
 use App\Models\FinancialEntry;
+use App\Models\FinancialPayment;
+use App\Models\BankAccount;
+use App\Models\BankStatementImport;
+use App\Models\BankStatementTransaction;
 use App\Models\Network;
 use App\Models\Unit;
 use App\Models\User;
@@ -278,6 +282,163 @@ class FinancialPaymentControllerTest extends TestCase
         $this->assertDatabaseCount('financial_payments', 0);
     }
 
+    public function test_administrator_can_correct_payment_details_without_changing_amount(): void
+    {
+        $entry = $this->createEntry();
+        $payment = $this->createPayment($entry);
+
+        $this->actingAs($this->administrator)
+            ->put($this->paymentUpdateUrl($entry, $payment), [
+                'paid_on' => '2026-12-29',
+                'payment_method' => 'bank_transfer',
+                'reference' => 'PAY-200',
+                'notes' => 'Corrected bank transfer details',
+                'amount' => '1.00',
+            ])
+            ->assertRedirect(route('clinic.finance.entries.show', [
+                'unit' => $this->unit->id,
+                'entry' => $entry->id,
+            ]))
+            ->assertSessionHas('success');
+
+        $this->assertDatabaseHas('financial_payments', [
+            'id' => $payment->id,
+            'unit_id' => $this->unit->id,
+            'financial_entry_id' => $entry->id,
+            'amount' => '1000.00',
+            'payment_method' => 'bank_transfer',
+            'reference' => 'PAY-200',
+        ]);
+
+        $this->assertSame('2026-12-29', $payment->fresh()->paid_on->toDateString());
+
+        $this->assertDatabaseHas('financial_audit_events', [
+            'unit_id' => $this->unit->id,
+            'financial_entry_id' => $entry->id,
+            'recorded_by' => $this->administrator->id,
+            'action' => 'payment_updated',
+        ]);
+    }
+
+    public function test_user_without_payment_permission_cannot_edit_payment(): void
+    {
+        $entry = $this->createEntry();
+        $payment = $this->createPayment($entry);
+
+        $viewer = $this->createClinicUser(
+            'finance-payment-edit-viewer',
+            ['finance.view'],
+            'Financial Payment Edit Viewer'
+        );
+
+        $this->actingAs($viewer)
+            ->put($this->paymentUpdateUrl($entry, $payment), [
+                'paid_on' => '2026-12-29',
+                'payment_method' => 'bank_transfer',
+                'reference' => 'PAY-200',
+            ])
+            ->assertForbidden();
+
+        $this->assertSame('2026-12-15', $payment->fresh()->paid_on->toDateString());
+        $this->assertSame('cash', $payment->fresh()->payment_method);
+    }
+
+    public function test_reconciled_payment_cannot_be_edited(): void
+    {
+        $entry = $this->createEntry();
+        $payment = $this->createPayment($entry);
+
+        $account = BankAccount::create([
+            'unit_id' => $this->unit->id,
+            'created_by' => $this->administrator->id,
+            'account_name' => 'Test Bank Account',
+            'bank_name' => 'Test Bank',
+            'account_holder_name' => 'Test Administrator',
+            'account_number' => 'TEST123456',
+            'account_type' => 'current',
+            'currency' => 'INR',
+            'opening_balance' => '0.00',
+            'is_active' => true,
+        ]);
+
+        $import = BankStatementImport::create([
+            'unit_id' => $this->unit->id,
+            'bank_account_id' => $account->id,
+            'imported_by' => $this->administrator->id,
+            'original_filename' => 'test-statement.csv',
+            'file_hash' => hash('sha256', 'test-statement'),
+            'total_rows' => 1,
+            'imported_rows' => 1,
+            'duplicate_rows' => 0,
+            'failed_rows' => 0,
+            'status' => 'completed',
+        ]);
+
+        BankStatementTransaction::create([
+            'unit_id' => $this->unit->id,
+            'bank_account_id' => $account->id,
+            'bank_statement_import_id' => $import->id,
+            'transaction_date' => '2026-12-15',
+            'description' => 'Reconciled payment',
+            'reference' => 'ORIGINAL-REF',
+            'amount' => '1000.00',
+            'transaction_type' => 'credit',
+            'fingerprint' => hash('sha256', 'reconciled-payment'),
+            'match_status' => 'matched',
+            'matched_payment_id' => $payment->id,
+            'matched_by' => $this->administrator->id,
+            'matched_at' => now(),
+        ]);
+
+        $this->actingAs($this->administrator)
+            ->put($this->paymentUpdateUrl($entry, $payment), [
+                'paid_on' => '2026-12-29',
+                'payment_method' => 'bank_transfer',
+                'reference' => 'PAY-200',
+            ])
+            ->assertSessionHasErrors('payment');
+
+        $this->assertSame('2026-12-15', $payment->fresh()->paid_on->toDateString());
+        $this->assertSame('cash', $payment->fresh()->payment_method);
+        $this->assertSame('ORIGINAL-REF', $payment->fresh()->reference);
+    }
+
+    public function test_payment_edit_cannot_access_another_clinics_transaction(): void
+    {
+        $foreignCategory = $this->otherUnit->financialCategories()->create([
+            'name' => 'Other Clinic Income',
+            'entry_type' => 'income',
+            'is_active' => true,
+        ]);
+
+        $this->otherUnit->users()->syncWithoutDetaching([
+            $this->administrator->id => [
+                'status' => 'active',
+                'joined_at' => now(),
+            ],
+        ]);
+
+        $foreignEntry = FinancialEntry::create([
+            'unit_id' => $this->otherUnit->id,
+            'category_id' => $foreignCategory->id,
+            'created_by' => $this->administrator->id,
+            'entry_type' => 'income',
+            'description' => 'Private other clinic transaction',
+            'amount' => '500.00',
+            'currency' => 'INR',
+            'entry_date' => '2026-12-15',
+            'status' => 'posted',
+        ]);
+
+        $this->actingAs($this->administrator)
+            ->put($this->paymentUpdateUrl($foreignEntry, 999999), [
+                'paid_on' => '2026-12-29',
+                'payment_method' => 'bank_transfer',
+                'reference' => 'PAY-200',
+            ])
+            ->assertNotFound();
+    }
+
     private function createEntry(): FinancialEntry
     {
         $category = $this->unit->financialCategories()->create([
@@ -308,6 +469,29 @@ class FinancialPaymentControllerTest extends TestCase
                 'payment_method' => 'cash',
             ])
             ->assertRedirect();
+    }
+
+    private function createPayment(FinancialEntry $entry): FinancialPayment
+    {
+        return FinancialPayment::create([
+            'unit_id' => $this->unit->id,
+            'financial_entry_id' => $entry->id,
+            'recorded_by' => $this->administrator->id,
+            'amount' => '1000.00',
+            'paid_on' => '2026-12-15',
+            'payment_method' => 'cash',
+            'reference' => 'ORIGINAL-REF',
+            'notes' => 'Original payment note',
+        ]);
+    }
+
+    private function paymentUpdateUrl(FinancialEntry $entry, FinancialPayment|int $payment): string
+    {
+        return route('clinic.finance.entries.payments.update', [
+            'unit' => $this->unit->id,
+            'entry' => $entry->id,
+            'payment' => $payment instanceof FinancialPayment ? $payment->id : $payment,
+        ]);
     }
 
     private function paymentUrl(FinancialEntry $entry): string
